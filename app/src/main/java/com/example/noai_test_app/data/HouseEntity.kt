@@ -14,7 +14,8 @@ data class HouseEntity(
     val lastMonthReading: Int,
     val currentMonthReading: Int?,
     val calculatedBill: Int?,
-    val note: String?
+    val note: String?,
+    val isSynced: Boolean = false
 ) {
     fun toHouse(): House {
         return House(
@@ -24,7 +25,8 @@ data class HouseEntity(
             lastMonthReading = lastMonthReading,
             currentMonthReading = currentMonthReading,
             calculatedBill = calculatedBill,
-            note = note
+            note = note,
+            isSynced = isSynced
         )
     }
 
@@ -37,7 +39,8 @@ data class HouseEntity(
                 lastMonthReading = house.lastMonthReading,
                 currentMonthReading = house.currentMonthReading,
                 calculatedBill = house.calculatedBill,
-                note = house.note
+                note = house.note,
+                isSynced = house.isSynced
             )
         }
     }

@@ -15,16 +15,24 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -39,6 +47,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.noai_test_app.example2.House
 import com.example.noai_test_app.example2.HouseStatus
+import com.example.noai_test_app.screens.HouseDetailScreen
+import com.example.noai_test_app.screens.LoginScreen
+import com.example.noai_test_app.screens.SyncScreen
 import com.example.noai_test_app.ui.theme.NoAI_test_AppTheme
 
 class HouseListActivity : ComponentActivity() {
@@ -68,7 +79,7 @@ fun MainAppScreen(modifier: Modifier = Modifier) {
             modifier = modifier,
         )
     } else {
-        HouseListApp(
+        MainAuthenticatedScreen(
             onLogout = { isLoggedIn = false },
             modifier = modifier,
         )
@@ -76,14 +87,13 @@ fun MainAppScreen(modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun HouseListApp(
+fun MainAuthenticatedScreen(
+    onLogout: () -> Unit,
     modifier: Modifier = Modifier,
-    onLogout: () -> Unit = {},
     viewModel: HouseViewModel = viewModel(),
 ) {
-    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) } // 0: หน้ารายการ, 1: หน้าส่งข้อมูล
     var selectedHouseNumber by rememberSaveable { mutableStateOf<String?>(null) }
-    var selectedStatusFilter by rememberSaveable { mutableStateOf<HouseStatus?>(null) }
 
     val houses = viewModel.housesList
     val selectedHouse = houses.find { (houseNumber) -> houseNumber == selectedHouseNumber }
@@ -92,32 +102,100 @@ fun HouseListApp(
         HouseDetailScreen(
             house = selectedHouse,
             onBackClick = { selectedHouseNumber = null },
-            onSaveSuccess = { },
+            onSaveSuccess = {},
             viewModel = viewModel,
             modifier = modifier,
         )
     } else {
-        val filteredHouses = houses.filter { house ->
-            val matchesSearch = house.houseNumber.contains(searchQuery, ignoreCase = true) ||
-                    house.ownerName.contains(searchQuery, ignoreCase = true) ||
-                    house.status.label.contains(searchQuery, ignoreCase = true)
-            val matchesStatus = (selectedStatusFilter == null) || (house.status == selectedStatusFilter)
-            matchesSearch && matchesStatus
+        Scaffold(
+            modifier = modifier.fillMaxSize(),
+            containerColor = Color.White,
+            bottomBar = {
+                NavigationBar(
+                    containerColor = Color.White,
+                ) {
+                    NavigationBarItem(
+                        selected = selectedTab == 0,
+                        onClick = { selectedTab = 0 },
+                        icon = { Icon(imageVector = Icons.Default.List, contentDescription = "รายการ") },
+                        label = { Text("รายการ", color = Color.Black) },
+                        colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
+                            selectedIconColor = Color.Black,
+                            unselectedIconColor = Color.Gray,
+                            selectedTextColor = Color.Black,
+                            unselectedTextColor = Color.Black,
+                            indicatorColor = Color.White.copy(alpha = 0.3f)
+                        )
+                    )
+                    NavigationBarItem(
+                        selected = selectedTab == 1,
+                        onClick = { selectedTab = 1 },
+                        icon = { Icon(imageVector = Icons.Default.Send, contentDescription = "ส่งข้อมูล") },
+                        label = { Text("ส่งข้อมูล", color = Color.Black) },
+                        colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
+                            selectedIconColor = Color.Black,
+                            unselectedIconColor = Color.Gray,
+                            selectedTextColor = Color.Black,
+                            unselectedTextColor = Color.Black,
+                            indicatorColor = Color.White.copy(alpha = 0.3f)
+                        )
+                    )
+                }
+            }
+        ) { innerPadding ->
+            Box(modifier = Modifier.padding(innerPadding)) {
+                when (selectedTab) {
+                    0 -> HouseListScreenContent(
+                        viewModel = viewModel,
+                        onHouseClick = { houseNumber -> selectedHouseNumber = houseNumber },
+                        onLogout = onLogout
+                    )
+                    1 -> SyncScreen(
+                        viewModel = viewModel
+                    )
+                }
+            }
         }
+    }
+}
 
-        Column(
-            modifier = modifier
-                .fillMaxSize()
-                .background(Color.White),
+@Composable
+fun HouseListScreenContent(
+    viewModel: HouseViewModel,
+    onHouseClick: (String) -> Unit,
+    onLogout: () -> Unit
+) {
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var selectedStatusFilter by rememberSaveable { mutableStateOf<HouseStatus?>(null) }
+
+    val houses = viewModel.housesList
+    val filteredHouses = houses.filter { house ->
+        val matchesSearch = house.houseNumber.contains(searchQuery, ignoreCase = true) ||
+                house.ownerName.contains(searchQuery, ignoreCase = true) ||
+                house.status.label.contains(searchQuery, ignoreCase = true)
+        val matchesStatus = (selectedStatusFilter == null) || (house.status == selectedStatusFilter)
+        matchesSearch && matchesStatus
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.White),
+    ) {
+        // Header
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color.Blue)
+                .padding(16.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            // Header
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color.Blue)
-                    .padding(16.dp),
-                contentAlignment = Alignment.Center,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                Spacer(modifier = Modifier.width(20.dp))
                 Text(
                     text = "รายการบ้าน",
                     color = Color.White,
@@ -130,72 +208,70 @@ fun HouseListApp(
                     color = Color.White,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .clickable { onLogout() }
+                    modifier = Modifier.clickable { onLogout() }
                 )
             }
+        }
 
-            // Search Bar
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                placeholder = { Text("ค้นหาบ้านเลขที่, ชื่อเจ้าของ, สถานะ...") },
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
+        // Search Bar
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            placeholder = { Text("ค้นหาบ้านเลขที่, ชื่อเจ้าของ, สถานะ...") },
+            singleLine = true,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp)
+        )
+
+        // Status Filter Chips
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            val filters = listOf(
+                null to "ทั้งหมด",
+                HouseStatus.UNRECORDED to "ยังไม่จด",
+                HouseStatus.RECORDED to "จดแล้ว",
+                HouseStatus.UNREADABLE to "อ่านไม่ได้"
             )
 
-            // Status Filter Chips
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                val filters = listOf(
-                    null to "ทั้งหมด",
-                    HouseStatus.UNRECORDED to "ยังไม่จด",
-                    HouseStatus.RECORDED to "จดแล้ว",
-                    HouseStatus.UNREADABLE to "อ่านไม่ได้"
-                )
+            filters.forEach { (status, label) ->
+                val count = if (status == null) houses.size else houses.count { it.status == status }
+                val isSelected = selectedStatusFilter == status
+                val chipBgColor = if (isSelected) Color.Blue else Color(0xFFF0F0F0)
+                val chipTextColor = if (isSelected) Color.White else Color.Black
 
-                filters.forEach { (status, label) ->
-                    val count = if (status == null) houses.size else houses.count { it.status == status }
-                    val isSelected = selectedStatusFilter == status
-                    val chipBgColor = if (isSelected) Color.Blue else Color(0xFFF0F0F0)
-                    val chipTextColor = if (isSelected) Color.White else Color.Black
-
-                    Box(
-                        modifier = Modifier
-                            .background(chipBgColor, shape = RoundedCornerShape(20.dp))
-                            .clickable { selectedStatusFilter = status }
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
-                    ) {
-                        Text(
-                            text = "$label ($count)",
-                            fontSize = 13.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                            color = chipTextColor
-                        )
-                    }
+                Box(
+                    modifier = Modifier
+                        .background(chipBgColor, shape = RoundedCornerShape(20.dp))
+                        .clickable { selectedStatusFilter = status }
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = "$label ($count)",
+                        fontSize = 13.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                        color = chipTextColor
+                    )
                 }
             }
+        }
 
-            // House List
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.White),
-            ) {
-                items(filteredHouses) { house ->
-                    HouseItem(
-                        house = house,
-                    ) {
-                        selectedHouseNumber = house.houseNumber
-                    }
+        // House List
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.White),
+        ) {
+            items(filteredHouses) { house ->
+                HouseItem(
+                    house = house,
+                ) {
+                    onHouseClick(house.houseNumber)
                 }
             }
         }
@@ -235,20 +311,44 @@ fun HouseItem(house: House, onClick: () -> Unit) {
                     fontWeight = FontWeight.Bold,
                     color = Color.Black
                 )
-                Box(
-                    modifier = Modifier
-                        .background(
-                            color = statusBgColor,
-                            shape = RoundedCornerShape(16.dp)
-                        )
-                        .padding(horizontal = 10.dp, vertical = 2.dp)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = statusText,
-                        color = statusTextColor,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp
-                    )
+                    if (house.status != HouseStatus.UNRECORDED) {
+                        val (syncText, syncColor, syncBg) = if (house.isSynced) {
+                            Triple("ส่งแล้ว ✅", Color(0xFF1B5E20), Color(0xFFE8F5E9))
+                        } else {
+                            Triple("ยังไม่ส่ง 📤", Color(0xFFE65100), Color(0xFFFFF3E0))
+                        }
+                        Box(
+                            modifier = Modifier
+                                .background(color = syncBg, shape = RoundedCornerShape(16.dp))
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = syncText,
+                                color = syncColor,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .background(
+                                color = statusBgColor,
+                                shape = RoundedCornerShape(16.dp)
+                            )
+                            .padding(horizontal = 10.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = statusText,
+                            color = statusTextColor,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp
+                        )
+                    }
                 }
             }
             Spacer(modifier = Modifier.height(4.dp))
@@ -286,6 +386,6 @@ fun HouseItem(house: House, onClick: () -> Unit) {
 @Composable
 fun HouseListAppPreview() {
     NoAI_test_AppTheme {
-        HouseListApp()
+        MainAuthenticatedScreen(onLogout = {})
     }
 }

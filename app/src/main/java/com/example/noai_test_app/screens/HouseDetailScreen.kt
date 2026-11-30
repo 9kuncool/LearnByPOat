@@ -1,4 +1,4 @@
-package com.example.noai_test_app
+package com.example.noai_test_app.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.noai_test_app.HouseViewModel
 import com.example.noai_test_app.example2.House
 import com.example.noai_test_app.example2.HouseStatus
 import com.example.noai_test_app.ui.theme.NoAI_test_AppTheme
@@ -130,12 +131,7 @@ fun HouseDetailScreen(
                         fontWeight = FontWeight.Bold,
                         color = Color.Black
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "เจ้าของบ้าน: ${house.ownerName}",
-                        fontSize = 16.sp,
-                        color = Color.DarkGray
-                    )
+
                     Spacer(modifier = Modifier.height(12.dp))
 
                     val (statusText, statusTextColor, statusBgColor) = when (house.status) {
@@ -144,27 +140,39 @@ fun HouseDetailScreen(
                         HouseStatus.UNREADABLE -> Triple("อ่านไม่ได้", Color(0xFFB71C1C), Color(0xFFFFEBEE))
                     }
 
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Text(
-                            text = "สถานะ: ",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.Black
+                            text = "เจ้าของบ้าน: ${house.ownerName}",
+                            fontSize = 16.sp,
+                            color = Color.DarkGray
                         )
-                        Box(
-                            modifier = Modifier
-                                .background(
-                                    color = statusBgColor,
-                                    shape = RoundedCornerShape(16.dp)
-                                )
-                                .padding(horizontal = 12.dp, vertical = 4.dp)
-                        ) {
+
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = statusText,
-                                color = statusTextColor,
+                                text = "สถานะ: ",
+                                fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp
+                                color = Color.Black
                             )
+                            Box(
+                                modifier = Modifier
+                                    .background(
+                                        color = statusBgColor,
+                                        shape = RoundedCornerShape(16.dp)
+                                    )
+                                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = statusText,
+                                    color = statusTextColor,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp
+                                )
+                            }
                         }
                     }
 
@@ -369,6 +377,8 @@ fun HouseDetailScreen(
                     // ปุ่มบันทึกและคำนวณค่าน้ำ
                     Button(
                         onClick = {
+                            android.util.Log.d("WaterMeterApp", "=== [UI] เริ่มต้นกดปุ่ม 'บันทึกและคำนวณค่าน้ำ' ===")
+                            android.util.Log.d("WaterMeterApp", "ข้อมูลบ้าน: เลขที่ ${house.houseNumber}, เจ้าของ: ${house.ownerName}, เดือนก่อน: ${house.lastMonthReading}, เดือนนี้กรอก: $thisMonthText, หมายเหตุ: $selectedNote")
                             coroutineScope.launch {
                                 isSaving = true
                                 isSaveSuccess = false
@@ -376,6 +386,7 @@ fun HouseDetailScreen(
                                 val valInt = thisMonthText.toIntOrNull()
 
                                 if (valInt != null && valInt >= house.lastMonthReading) {
+                                    android.util.Log.d("WaterMeterApp", "กำลังคำนวณค่าน้ำและบันทึกลง Room DB สำหรับบ้านเลขที่ ${house.houseNumber}...")
                                     val result = viewModel.calculateAndSaveMeter(house, valInt)
                                     if (result != null) {
                                         val (updatedHouse, bill) = result
@@ -385,9 +396,11 @@ fun HouseDetailScreen(
                                         }
                                         calculatedBillResult = bill
                                         isSaveSuccess = true
+                                        android.util.Log.d("WaterMeterApp", "✅ [บันทึกสำเร็จ] บ้านเลขที่ ${house.houseNumber} | ค่าน้ำ: $bill บาท | สถานะ: RECORDED | บันทึกลง Room เรียบร้อย")
                                         onSaveSuccess(finalHouse)
                                     }
                                 } else if (finalNote != null) {
+                                    android.util.Log.d("WaterMeterApp", "กำลังบันทึกหมายเหตุ (อ่านไม่ได้) ลง Room DB สำหรับบ้านเลขที่ ${house.houseNumber}...")
                                     kotlinx.coroutines.delay(2000)
                                     val updatedHouse = house.copy(
                                         status = HouseStatus.UNREADABLE,
@@ -397,6 +410,7 @@ fun HouseDetailScreen(
                                     )
                                     viewModel.updateHouse(updatedHouse)
                                     isSaveSuccess = true
+                                    android.util.Log.d("WaterMeterApp", "✅ [บันทึกหมายเหตุสำเร็จ] บ้านเลขที่ ${house.houseNumber} | สถานะ: UNREADABLE | หมายเหตุ: $finalNote | บันทึกลง Room เรียบร้อย")
                                     onSaveSuccess(updatedHouse)
                                 }
                                 isSaving = false

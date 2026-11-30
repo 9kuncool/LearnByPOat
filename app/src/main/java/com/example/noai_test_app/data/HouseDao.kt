@@ -15,6 +15,12 @@ interface HouseDao {
     @Query("SELECT * FROM houses WHERE houseNumber = :houseNumber")
     suspend fun getHouseByNumber(houseNumber: String): HouseEntity?
 
+    @Query("SELECT * FROM houses WHERE isSynced = 0 AND (status = 'RECORDED' OR status = 'UNREADABLE')")
+    suspend fun getUnsyncedHouses(): List<HouseEntity>
+
+    @Query("UPDATE houses SET isSynced = 1 WHERE houseNumber IN (:houseNumbers)")
+    suspend fun markAsSynced(houseNumbers: List<String>)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertHouse(house: HouseEntity)
 

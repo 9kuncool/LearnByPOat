@@ -14,7 +14,8 @@ data class House(
     val lastMonthReading: Int = 100,     // เลขมิเตอร์เดือนก่อน
     var currentMonthReading: Int? = null, // เลขมิเตอร์เดือนนี้
     var calculatedBill: Int? = null,      // ยอดค่าน้ำที่คำนวณได้ (บาท)
-    var note: String? = null              // หมายเหตุ (กรณีอ่านไม่ได้)
+    var note: String? = null,             // หมายเหตุ (กรณีอ่านไม่ได้)
+    var isSynced: Boolean = false        // สถานะการส่งข้อมูลขึ้นเซิร์ฟเวอร์
 )
 
 fun main() { //list

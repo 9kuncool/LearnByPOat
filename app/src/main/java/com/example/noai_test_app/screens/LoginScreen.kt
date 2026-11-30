@@ -1,4 +1,4 @@
-package com.example.noai_test_app
+package com.example.noai_test_app.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
