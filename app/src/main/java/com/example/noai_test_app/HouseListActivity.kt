@@ -15,12 +15,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.noai_test_app.example2.House
 import com.example.noai_test_app.example2.HouseStatus
+import com.example.noai_test_app.screens.EmployeeScreen
 import com.example.noai_test_app.screens.HouseDetailScreen
 import com.example.noai_test_app.screens.LoginScreen
 import com.example.noai_test_app.screens.SyncScreen
@@ -92,7 +93,7 @@ fun MainAuthenticatedScreen(
     modifier: Modifier = Modifier,
     viewModel: HouseViewModel = viewModel(),
 ) {
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) } // 0: หน้ารายการ, 1: หน้าส่งข้อมูล
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) } // 0: หน้ารายการ, 1: หน้าส่งข้อมูล, 2: ข้อมูลพนักงาน
     var selectedHouseNumber by rememberSaveable { mutableStateOf<String?>(null) }
 
     val houses = viewModel.housesList
@@ -140,6 +141,19 @@ fun MainAuthenticatedScreen(
                             indicatorColor = Color.White.copy(alpha = 0.3f)
                         )
                     )
+                    NavigationBarItem(
+                        selected = selectedTab == 2,
+                        onClick = { selectedTab = 2 },
+                        icon = { Icon(imageVector = Icons.Default.Person, contentDescription = "พนักงาน") },
+                        label = { Text("พนักงาน", color = Color.Black) },
+                        colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
+                            selectedIconColor = Color.Black,
+                            unselectedIconColor = Color.Gray,
+                            selectedTextColor = Color.Black,
+                            unselectedTextColor = Color.Black,
+                            indicatorColor = Color.White.copy(alpha = 0.3f)
+                        )
+                    )
                 }
             }
         ) { innerPadding ->
@@ -147,11 +161,13 @@ fun MainAuthenticatedScreen(
                 when (selectedTab) {
                     0 -> HouseListScreenContent(
                         viewModel = viewModel,
-                        onHouseClick = { houseNumber -> selectedHouseNumber = houseNumber },
-                        onLogout = onLogout
+                        onHouseClick = { houseNumber -> selectedHouseNumber = houseNumber }
                     )
                     1 -> SyncScreen(
                         viewModel = viewModel
+                    )
+                    2 -> EmployeeScreen(
+                        onLogout = onLogout
                     )
                 }
             }
@@ -162,8 +178,7 @@ fun MainAuthenticatedScreen(
 @Composable
 fun HouseListScreenContent(
     viewModel: HouseViewModel,
-    onHouseClick: (String) -> Unit,
-    onLogout: () -> Unit
+    onHouseClick: (String) -> Unit
 ) {
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedStatusFilter by rememberSaveable { mutableStateOf<HouseStatus?>(null) }
@@ -190,27 +205,13 @@ fun HouseListScreenContent(
                 .padding(16.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Spacer(modifier = Modifier.width(20.dp))
-                Text(
-                    text = "รายการบ้าน",
-                    color = Color.White,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    text = "ออกจากระบบ",
-                    color = Color.White,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable { onLogout() }
-                )
-            }
+            Text(
+                text = "รายการบ้าน",
+                color = Color.White,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
+            )
         }
 
         // Search Bar
