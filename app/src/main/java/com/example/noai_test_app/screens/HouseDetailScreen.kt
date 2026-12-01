@@ -118,12 +118,18 @@ fun HouseDetailScreen(
                 colors = CardDefaults.cardColors(containerColor = Color.White),
                 elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
             ) {
-                Column(modifier = Modifier.padding(20.dp)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
                     Text(
                         text = "บ้านเลขที่: ${house.houseNumber}",
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.Black
+                        color = Color.Black,
+                        textAlign = TextAlign.Center
                     )
 
                     Spacer(modifier = Modifier.height(10.dp))
@@ -131,7 +137,8 @@ fun HouseDetailScreen(
                     Text(
                         text = "เจ้าของบ้าน: ${house.ownerName}",
                         fontSize = 16.sp,
-                        color = Color.DarkGray
+                        color = Color.DarkGray,
+                        textAlign = TextAlign.Center
                     )
 
                     Spacer(modifier = Modifier.height(8.dp))
@@ -142,7 +149,11 @@ fun HouseDetailScreen(
                         HouseStatus.UNREADABLE -> Triple("อ่านไม่ได้", Color(0xFFB71C1C), Color(0xFFFFEBEE))
                     }
 
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Text(
                             text = "สถานะ: ",
                             fontSize = 15.sp,
@@ -172,7 +183,8 @@ fun HouseDetailScreen(
                             text = "หมายเหตุ: ${house.note}",
                             fontSize = 14.sp,
                             color = Color(0xFFB71C1C),
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
                         )
                     }
                 }

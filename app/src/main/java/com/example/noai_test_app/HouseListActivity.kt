@@ -24,6 +24,8 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -227,37 +229,52 @@ fun HouseListScreenContent(
                 .padding(horizontal = 16.dp, vertical = 10.dp)
         )
 
-        // Status Filter Chips
-        Row(
+        // Status Filter Dropdown
+        var filterExpanded by rememberSaveable { mutableStateOf(false) }
+        val filters = listOf(
+            null to "ทั้งหมด",
+            HouseStatus.UNRECORDED to "ยังไม่จด",
+            HouseStatus.RECORDED to "จดแล้ว",
+            HouseStatus.UNREADABLE to "อ่านไม่ได้"
+        )
+        val currentSelectedLabel = filters.find { it.first == selectedStatusFilter }?.second ?: "ทั้งหมด"
+        val currentCount = if (selectedStatusFilter == null) houses.size else houses.count { it.status == selectedStatusFilter }
+
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = 16.dp, vertical = 4.dp)
+                .background(Color(0xFFF5F5F5), RoundedCornerShape(12.dp))
+                .clickable { filterExpanded = true }
+                .padding(14.dp)
         ) {
-            val filters = listOf(
-                null to "ทั้งหมด",
-                HouseStatus.UNRECORDED to "ยังไม่จด",
-                HouseStatus.RECORDED to "จดแล้ว",
-                HouseStatus.UNREADABLE to "อ่านไม่ได้"
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "สถานะ: $currentSelectedLabel ($currentCount)",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.Black
+                )
+                Text(text = "▼", fontSize = 12.sp, color = Color.Gray)
+            }
 
-            filters.forEach { (status, label) ->
-                val count = if (status == null) houses.size else houses.count { it.status == status }
-                val isSelected = selectedStatusFilter == status
-                val chipBgColor = if (isSelected) Color.Blue else Color(0xFFF0F0F0)
-                val chipTextColor = if (isSelected) Color.White else Color.Black
-
-                Box(
-                    modifier = Modifier
-                        .background(chipBgColor, shape = RoundedCornerShape(20.dp))
-                        .clickable { selectedStatusFilter = status }
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Text(
-                        text = "$label ($count)",
-                        fontSize = 13.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                        color = chipTextColor
+            DropdownMenu(
+                expanded = filterExpanded,
+                onDismissRequest = { filterExpanded = false },
+                modifier = Modifier.background(Color.White)
+            ) {
+                filters.forEach { (status, label) ->
+                    val count = if (status == null) houses.size else houses.count { it.status == status }
+                    DropdownMenuItem(
+                        text = { Text("$label ($count)", color = Color.Black) },
+                        onClick = {
+                            selectedStatusFilter = status
+                            filterExpanded = false
+                        }
                     )
                 }
             }

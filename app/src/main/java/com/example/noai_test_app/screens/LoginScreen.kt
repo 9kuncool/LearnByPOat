@@ -19,6 +19,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -41,6 +42,16 @@ fun LoginScreen(
     onLoginSuccess: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // ถ้ากำหนดเป็น false จะข้ามหน้า Login และเข้าสู่ระบบทันที
+    val showLoginScreen = false
+
+    if (!showLoginScreen) {
+        LaunchedEffect(Unit) {
+            onLoginSuccess()
+        }
+        return
+    }
+
     var username by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var isPasswordVisible by rememberSaveable { mutableStateOf(false) }
@@ -177,7 +188,6 @@ fun LoginScreen(
         // Login Button
         Button(
             onClick = {
-                // ตรวจหาช่องว่างหรือค่าว่าง
                 when {
                     username.isEmpty() || password.isEmpty() -> {
                         errorMessage = "⚠️ กรุณากรอกชื่อผู้ใช้และรหัสผ่านให้ครบถ้วน"
