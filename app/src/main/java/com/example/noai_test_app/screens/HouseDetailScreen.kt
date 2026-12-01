@@ -22,8 +22,10 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -77,40 +79,32 @@ fun HouseDetailScreen(
     var isSaving by rememberSaveable { mutableStateOf(false) }
     var isSaveSuccess by rememberSaveable { mutableStateOf(false) }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Color.White)
-    ) {
-        // Top Header
-        Box(
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = Color.White
+    ) { innerPadding ->
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .background(Color.Blue)
-                .padding(16.dp),
-            contentAlignment = Alignment.Center
+                .fillMaxSize()
+                .padding(innerPadding)
+                .background(Color.White)
         ) {
-            Text(
-                text = "บันทึกมิเตอร์น้ำ",
-                color = Color.White,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+            // Top Header
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color.Blue)
+                    .padding(16.dp),
+                contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "← ย้อนกลับ",
+                    text = "บันทึกมิเตอร์น้ำ",
                     color = Color.White,
-                    fontSize = 16.sp,
+                    fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .clickable { onBackClick() }
+                    textAlign = TextAlign.Center
                 )
             }
-        }
 
         Column(
             modifier = Modifier
@@ -132,7 +126,15 @@ fun HouseDetailScreen(
                         color = Color.Black
                     )
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Text(
+                        text = "เจ้าของบ้าน: ${house.ownerName}",
+                        fontSize = 16.sp,
+                        color = Color.DarkGray
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
 
                     val (statusText, statusTextColor, statusBgColor) = when (house.status) {
                         HouseStatus.RECORDED -> Triple("จดแล้ว", Color(0xFF1B5E20), Color(0xFFE8F5E9))
@@ -140,39 +142,27 @@ fun HouseDetailScreen(
                         HouseStatus.UNREADABLE -> Triple("อ่านไม่ได้", Color(0xFFB71C1C), Color(0xFFFFEBEE))
                     }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = "เจ้าของบ้าน: ${house.ownerName}",
-                            fontSize = 16.sp,
-                            color = Color.DarkGray
+                            text = "สถานะ: ",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.Black
                         )
-
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "สถานะ: ",
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.Black
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .background(
-                                        color = statusBgColor,
-                                        shape = RoundedCornerShape(16.dp)
-                                    )
-                                    .padding(horizontal = 12.dp, vertical = 4.dp)
-                            ) {
-                                Text(
-                                    text = statusText,
-                                    color = statusTextColor,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp
+                        Box(
+                            modifier = Modifier
+                                .background(
+                                    color = statusBgColor,
+                                    shape = RoundedCornerShape(16.dp)
                                 )
-                            }
+                                .padding(horizontal = 12.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = statusText,
+                                color = statusTextColor,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp
+                            )
                         }
                     }
 
@@ -457,6 +447,25 @@ fun HouseDetailScreen(
                             )
                         }
                     }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // ปุ่มย้อนกลับ
+                    OutlinedButton(
+                        onClick = onBackClick,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = Color.Black
+                        )
+                    ) {
+                        Text(
+                            text = "ย้อนกลับ",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(vertical = 4.dp)
+                        )
+                    }
                 }
             }
 
@@ -532,6 +541,7 @@ fun HouseDetailScreen(
             }
         }
     }
+}
 }
 
 @Preview(showBackground = true)
