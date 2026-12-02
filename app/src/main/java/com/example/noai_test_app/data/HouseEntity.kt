@@ -2,8 +2,8 @@ package com.example.noai_test_app.data
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
-import com.example.noai_test_app.example2.House
-import com.example.noai_test_app.example2.HouseStatus
+import com.example.noai_test_app.model.House
+import com.example.noai_test_app.model.HouseStatus
 
 @Entity(tableName = "houses")
 data class HouseEntity(

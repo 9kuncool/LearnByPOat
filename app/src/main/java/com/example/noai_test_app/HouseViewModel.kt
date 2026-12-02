@@ -11,9 +11,9 @@ import com.example.noai_test_app.data.AppDatabase
 import com.example.noai_test_app.data.HouseEntity
 import com.example.noai_test_app.data.PostMeterRequest
 import com.example.noai_test_app.data.RetrofitClient
-import com.example.noai_test_app.example2.House
-import com.example.noai_test_app.example2.HouseStatus
-import com.example.noai_test_app.example2.calcBill
+import com.example.noai_test_app.model.House
+import com.example.noai_test_app.model.HouseStatus
+import com.example.noai_test_app.model.calcBill
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch

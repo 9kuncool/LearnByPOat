@@ -116,7 +116,7 @@ fun EmployeeScreen(onLogout: () -> Unit) {
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "ตำแหน่ง: เจ้าหน้าที่จดมิเตอร์น้ำประปา \n(เขต 1)",
+                        text = "ตำแหน่ง: เจ้าหน้าที่จดมิเตอร์น้ำประปา (เขต 1)",
                         fontSize = 15.sp,
                         color = Color.DarkGray
                     )

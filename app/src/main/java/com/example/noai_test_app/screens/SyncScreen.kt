@@ -30,7 +30,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.noai_test_app.HouseViewModel
-import com.example.noai_test_app.example2.HouseStatus
+import com.example.noai_test_app.model.HouseStatus
 
 @Composable
 fun SyncScreen(viewModel: HouseViewModel) {

@@ -1,4 +1,4 @@
-package com.example.noai_test_app.example2
+package com.example.noai_test_app.`สิ่งที่ได้เรียนรู้แต่ละเขียน`.example2
 
 // ข้อ 2_1
 fun calcBill(lastMonth: Int, thisMonth: Int): Int {

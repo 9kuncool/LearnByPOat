@@ -4,7 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,6 +18,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -22,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -36,6 +41,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.noai_test_app.ui.theme.NoAI_test_AppTheme
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun LoginScreen(
@@ -43,7 +50,7 @@ fun LoginScreen(
     modifier: Modifier = Modifier,
 ) {
     // ถ้ากำหนดเป็น false จะข้ามหน้า Login และเข้าสู่ระบบทันที
-    val showLoginScreen = false
+    val showLoginScreen = true
 
     if (!showLoginScreen) {
         LaunchedEffect(Unit) {
@@ -56,6 +63,8 @@ fun LoginScreen(
     var password by rememberSaveable { mutableStateOf("") }
     var isPasswordVisible by rememberSaveable { mutableStateOf(false) }
     var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    var isLoading by rememberSaveable { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
 
     Column(
         modifier = modifier
@@ -114,6 +123,7 @@ fun LoginScreen(
             label = { Text("ชื่อผู้ใช้ (Username)") },
             placeholder = { Text("กรอกชื่อผู้ใช้ เช่น user123") },
             singleLine = true,
+            enabled = !isLoading,
             isError = errorMessage != null,
             colors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = Color.Black,
@@ -139,6 +149,7 @@ fun LoginScreen(
             label = { Text("รหัสผ่าน (Password)") },
             placeholder = { Text("กรอกรหัสผ่าน เช่น 123456") },
             singleLine = true,
+            enabled = !isLoading,
             isError = errorMessage != null,
             visualTransformation = if (isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -149,7 +160,7 @@ fun LoginScreen(
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier
-                        .clickable { isPasswordVisible = !isPasswordVisible }
+                        .clickable { if (!isLoading) isPasswordVisible = !isPasswordVisible }
                         .padding(horizontal = 12.dp)
                 )
             },
@@ -203,22 +214,51 @@ fun LoginScreen(
                     }
                     else -> {
                         errorMessage = null
-                        onLoginSuccess()
+                        isLoading = true
+                        coroutineScope.launch {
+                            delay(2000L) // Delay 2 seconds simulating API login request
+                            isLoading = false
+                            onLoginSuccess()
+                        }
                     }
                 }
             },
+            enabled = !isLoading,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(50.dp),
             shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color.Blue)
-        ) {
-            Text(
-                text = "เข้าสู่ระบบ",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color.Blue,
+                disabledContainerColor = Color.Blue.copy(alpha = 0.6f)
             )
+        ) {
+            if (isLoading) {
+                Row(
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        color = Color.White,
+                        strokeWidth = 2.dp
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "กำลังเข้าสู่ระบบ...",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                }
+            } else {
+                Text(
+                    text = "เข้าสู่ระบบ",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+            }
         }
     }
 }

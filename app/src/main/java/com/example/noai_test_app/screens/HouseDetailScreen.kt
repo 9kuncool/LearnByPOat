@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -47,8 +48,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.noai_test_app.HouseViewModel
-import com.example.noai_test_app.example2.House
-import com.example.noai_test_app.example2.HouseStatus
+import com.example.noai_test_app.model.House
+import com.example.noai_test_app.model.HouseStatus
 import com.example.noai_test_app.ui.theme.NoAI_test_AppTheme
 
 
@@ -331,6 +332,7 @@ fun HouseDetailScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .shadow(2.dp, RoundedCornerShape(8.dp))
                             .background(noteBoxColor, RoundedCornerShape(8.dp))
                             .then(
                                 if (!isMeterFilled) {

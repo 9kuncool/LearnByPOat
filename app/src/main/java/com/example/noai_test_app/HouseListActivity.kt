@@ -1,7 +1,9 @@
 package com.example.noai_test_app
 
 import android.os.Bundle
+
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
@@ -30,6 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -41,15 +44,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.noai_test_app.example2.House
-import com.example.noai_test_app.example2.HouseStatus
+import com.example.noai_test_app.model.House
+import com.example.noai_test_app.model.HouseStatus
 import com.example.noai_test_app.screens.EmployeeScreen
 import com.example.noai_test_app.screens.HouseDetailScreen
 import com.example.noai_test_app.screens.LoginScreen
@@ -103,6 +108,9 @@ fun MainAuthenticatedScreen(
     val selectedHouse = houses.find { (houseNumber) -> houseNumber == selectedHouseNumber }
 
     if (selectedHouse != null) {
+        BackHandler {
+            selectedHouseNumber = null
+        }
         HouseDetailScreen(
             house = selectedHouse,
             onBackClick = { selectedHouseNumber = null },
@@ -178,6 +186,7 @@ fun MainAuthenticatedScreen(
     }
 }
 
+
 @Composable
 fun HouseListScreenContent(
     viewModel: HouseViewModel,
@@ -223,6 +232,11 @@ fun HouseListScreenContent(
             onValueChange = { searchQuery = it },
             placeholder = { Text("ค้นหาบ้านเลขที่, ชื่อเจ้าของ, สถานะ...") },
             singleLine = true,
+            textStyle = TextStyle(color = Color.Black, fontSize = 16.sp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = Color.Black,
+                unfocusedTextColor = Color.Black
+            ),
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier
                 .fillMaxWidth()
@@ -244,6 +258,7 @@ fun HouseListScreenContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 4.dp)
+                .shadow(2.dp, RoundedCornerShape(12.dp))
                 .background(Color(0xFFF5F5F5), RoundedCornerShape(12.dp))
                 .clickable { filterExpanded = true }
                 .padding(14.dp)

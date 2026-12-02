@@ -5,8 +5,8 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
-import com.example.noai_test_app.example2.House
-import com.example.noai_test_app.example2.HouseStatus
+import com.example.noai_test_app.model.House
+import com.example.noai_test_app.model.HouseStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
