@@ -1,0 +1,112 @@
+package com.example.noai_test_app.data
+
+import com.google.gson.Gson
+import com.google.gson.JsonElement
+import com.google.gson.annotations.SerializedName
+
+fun parseCustomersJson(jsonElement: JsonElement): List<Customer> {
+    val gson = Gson()
+    return try {
+        if (jsonElement.isJsonObject && jsonElement.asJsonObject.has("data")) {
+            val dataElement = jsonElement.asJsonObject.get("data")
+            if (dataElement.isJsonArray) {
+                gson.fromJson(dataElement, Array<Customer>::class.java).toList()
+            } else {
+                emptyList()
+            }
+        } else if (jsonElement.isJsonArray) {
+            gson.fromJson(jsonElement.asJsonArray, Array<Customer>::class.java).toList()
+        } else {
+            emptyList()
+        }
+    } catch (_: Exception) {
+        emptyList()
+    }
+}
+
+fun parseLatestReadingJson(jsonElement: JsonElement): Int? {
+    return try {
+        val obj = if (jsonElement.isJsonObject && jsonElement.asJsonObject.has("data")) {
+            val dataVal = jsonElement.asJsonObject.get("data")
+            if (dataVal.isJsonObject) dataVal.asJsonObject else null
+        } else if (jsonElement.isJsonObject) {
+            jsonElement.asJsonObject
+        } else {
+            null
+        }
+
+        obj?.let {
+            if (it.has("prev_reading") && !it.get("prev_reading").isJsonNull) {
+                it.get("prev_reading").asInt
+            } else if (it.has("last_month_reading") && !it.get("last_month_reading").isJsonNull) {
+                it.get("last_month_reading").asInt
+            } else if (it.has("curr_reading") && !it.get("curr_reading").isJsonNull) {
+                it.get("curr_reading").asInt
+            } else if (it.has("reading_value") && !it.get("reading_value").isJsonNull) {
+                it.get("reading_value").asInt
+            } else {
+                null
+            }
+        }
+    } catch (_: Exception) {
+        null
+    }
+}
+
+data class CustomerListResponse(
+    @SerializedName("data") val data: List<Customer>? = emptyList(),
+    @SerializedName("message") val message: String? = null,
+    @SerializedName("status") val status: String? = null
+)
+
+data class CustomerSingleResponse(
+    @SerializedName("data") val data: Customer? = null,
+    @SerializedName("message") val message: String? = null,
+    @SerializedName("status") val status: String? = null
+)
+
+data class Customer(
+    @SerializedName("id") val id: String? = null,
+    @SerializedName("tenant_id") val tenantId: String? = null,
+    @SerializedName("customer_no") val customerNo: String? = null,
+    @SerializedName("full_name") val fullName: String? = null,
+    @SerializedName("national_id") val nationalId: String? = null,
+    @SerializedName("phone") val phone: String? = null,
+    @SerializedName("email") val email: String? = null,
+    @SerializedName("address") val address: String? = null,
+    @SerializedName("postal_code") val postalCode: String? = null,
+    @SerializedName("monthly_usage") val monthlyUsage: Int? = null,
+    @SerializedName("prev_reading") val prevReading: Int? = null,
+    @SerializedName("last_month_reading") val lastMonthReading: Int? = null,
+    @SerializedName("last_reading") val lastReading: Int? = null,
+    @SerializedName("previous_reading") val previousReading: Int? = null,
+    @SerializedName("customer_type") val customerType: String? = "individual",
+    @SerializedName("status") val status: String? = "active"
+) {
+    fun getEffectiveLastReading(): Int {
+        val candidates = listOfNotNull(prevReading, lastMonthReading, lastReading, previousReading, monthlyUsage)
+        val nonZero = candidates.firstOrNull { it > 0 }
+        return nonZero ?: (candidates.firstOrNull() ?: 100)
+    }
+}
+
+data class AddMeterRequest(
+    @SerializedName("customer_id") val customerId: String,
+    @SerializedName("meter_no") val meterNo: String,
+    @SerializedName("installation_date") val installationDate: String? = null
+)
+
+data class RecordReadingRequest(
+    @SerializedName("meter_id") val meterId: String,
+    @SerializedName("prev_reading") val prevReading: Int? = null,
+    @SerializedName("curr_reading") val currReading: Int? = null,
+    @SerializedName("reading_value") val readingValue: Int? = null,
+    @SerializedName("reading_date") val readingDate: String? = null,
+    @SerializedName("note") val note: String? = null
+)
+
+data class GenerateBillRequest(
+    @SerializedName("customer_id") val customerId: String,
+    @SerializedName("month") val month: Int,
+    @SerializedName("year") val year: Int
+)

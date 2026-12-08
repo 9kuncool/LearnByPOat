@@ -196,6 +196,11 @@ fun SyncScreen(viewModel: HouseViewModel) {
                                     Text(
                                         text = "เจ้าของ: ${house.ownerName}",
                                         fontSize = 12.sp,
+                                        color = Color.DarkGray
+                                    )
+                                    Text(
+                                        text = "เดือนก่อน: ${house.lastMonthReading} ➔ เดือนนี้: ${house.currentMonthReading ?: "-"} หน่วย",
+                                        fontSize = 12.sp,
                                         color = Color.Gray
                                     )
                                 }

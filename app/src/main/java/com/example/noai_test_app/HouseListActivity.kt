@@ -6,6 +6,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,15 +24,18 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -44,8 +52,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import android.app.Application
+import androidx.lifecycle.ViewModelProvider
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -99,7 +110,34 @@ fun MainAppScreen(modifier: Modifier = Modifier) {
 fun MainAuthenticatedScreen(
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: HouseViewModel = viewModel(),
+    viewModel: HouseViewModel = if (androidx.compose.ui.platform.LocalInspectionMode.current) {
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val previewApp = object : Application() {
+            init {
+                attachBaseContext(context)
+            }
+        }
+        viewModel(
+            factory = object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
+                    val vm = HouseViewModel(previewApp)
+                    if (vm.housesList.isEmpty()) {
+                        (vm.housesList as? MutableList<House>)?.addAll(
+                            listOf(
+                                House("105/2", "สมชาย ใจดี", HouseStatus.RECORDED, lastMonthReading = 100, currentMonthReading = 115, calculatedBill = 85),
+                                House("101/1", "สมหญิง รักเรียน", HouseStatus.UNRECORDED, lastMonthReading = 120),
+                                House("110/5", "วิชัย กล้าหาญ", HouseStatus.UNREADABLE, note = "มิเตอร์ชำรุด / มองไม่เห็นตัวเลข")
+                            )
+                        )
+                    }
+                    return vm as T
+                }
+            }
+        )
+    } else {
+        viewModel()
+    },
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) } // 0: หน้ารายการ, 1: หน้าส่งข้อมูล, 2: ข้อมูลพนักงาน
     var selectedHouseNumber by rememberSaveable { mutableStateOf<String?>(null) }
@@ -119,9 +157,43 @@ fun MainAuthenticatedScreen(
             modifier = modifier,
         )
     } else {
+        val isRotating = viewModel.isLoading || viewModel.isSyncing
+        val infiniteTransition = rememberInfiniteTransition(label = "fab_rotation")
+        val rotationAngle by infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1000, easing = LinearEasing)
+            ),
+            label = "fab_angle"
+        )
+
         Scaffold(
             modifier = modifier.fillMaxSize(),
             containerColor = Color.White,
+            floatingActionButton = {
+                FloatingActionButton(
+                    onClick = {
+                        if (!isRotating) {
+                            if (selectedTab == 1) {
+                                viewModel.syncUnsyncedData()
+                            } else {
+                                viewModel.fetchHousesFromApi()
+                            }
+                        }
+                    },
+                    shape = CircleShape,
+                    containerColor = Color.Blue,
+                    contentColor = Color.White
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = "ซิงค์ข้อมูลอีกครั้ง",
+                        tint = Color.White,
+                        modifier = Modifier.rotate(if (isRotating) rotationAngle else 0f)
+                    )
+                }
+            },
             bottomBar = {
                 NavigationBar(
                     containerColor = Color.White,
@@ -226,6 +298,31 @@ fun HouseListScreenContent(
             )
         }
 
+        // API Connection Status Banner
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            shape = RoundedCornerShape(8.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFE3F2FD))
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "🌐 เชื่อมต่อ API: ${com.example.noai_test_app.data.RetrofitClient.BASE_URL}",
+                    fontSize = 12.sp,
+                    color = Color(0xFF0D47A1),
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+
         // Search Bar
         OutlinedTextField(
             value = searchQuery,
@@ -295,17 +392,81 @@ fun HouseListScreenContent(
             }
         }
 
-        // House List
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.White),
-        ) {
-            items(filteredHouses) { house ->
-                HouseItem(
-                    house = house,
+        // API Error Banner
+        if (viewModel.apiError != null) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3CD))
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    onHouseClick(house.houseNumber)
+                    Text(
+                        text = viewModel.apiError!!,
+                        color = Color(0xFF856404),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = { viewModel.fetchHousesFromApi() },
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.padding(start = 8.dp)
+                    ) {
+                        Text("ลองใหม่", fontSize = 12.sp, color = Color.Blue)
+                    }
+                }
+            }
+        }
+
+        // Loading Indicator
+        if (viewModel.isLoading && houses.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    androidx.compose.material3.CircularProgressIndicator(color = Color.Blue)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("กำลังดึงข้อมูลบ้านจาก API...", fontSize = 14.sp, color = Color.Gray)
+                }
+            }
+        } else if (filteredHouses.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = if (houses.isEmpty()) "ไม่พบข้อมูลบ้าน (กรุณาตรวจสอบการเชื่อมต่อ API)" else "ไม่พบข้อมูลบ้านที่ตรงกับการค้นหา",
+                    fontSize = 14.sp,
+                    color = Color.Gray,
+                    textAlign = TextAlign.Center
+                )
+            }
+        } else {
+            // House List
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.White),
+            ) {
+                items(filteredHouses) { house ->
+                    HouseItem(
+                        house = house,
+                    ) {
+                        onHouseClick(house.houseNumber)
+                    }
                 }
             }
         }

@@ -9,7 +9,6 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.noai_test_app.data.AppDatabase
 import com.example.noai_test_app.data.HouseEntity
-import com.example.noai_test_app.data.PostMeterRequest
 import com.example.noai_test_app.data.RetrofitClient
 import com.example.noai_test_app.model.House
 import com.example.noai_test_app.model.HouseStatus
@@ -31,15 +30,102 @@ class HouseViewModel(application: Application) : AndroidViewModel(application) {
     var syncMessage by mutableStateOf<String?>(null)
         private set
 
+    var apiError by mutableStateOf<String?>(null)
+        private set
+
+    var isLoading by mutableStateOf(false)
+        private set
+
     init {
+        observeHouses()
+        fetchHousesFromApi()
+    }
+
+    private fun observeHouses() {
         viewModelScope.launch(Dispatchers.IO) {
-            if (houseDao.getCount() == 0) {
-                AppDatabase.populateInitialData(houseDao)
-            }
             houseDao.getAllHouses().collectLatest { entities ->
                 withContext(Dispatchers.Main) {
                     _housesList.clear()
                     _housesList.addAll(entities.map { it.toHouse() })
+                }
+            }
+        }
+    }
+
+    fun fetchHousesFromApi() {
+        viewModelScope.launch(Dispatchers.IO) {
+            withContext(Dispatchers.Main) {
+                isLoading = true
+                apiError = null
+            }
+            try {
+                android.util.Log.d("WaterMeterApp", "[API] กำลังเรียก GET /customers หรือ /api/customers...")
+                val jsonElement = try {
+                    RetrofitClient.apiService.getCustomersRaw()
+                } catch (_: Exception) {
+                    RetrofitClient.apiService.getApiCustomersRaw()
+                }
+                val apiCustomers = com.example.noai_test_app.data.parseCustomersJson(jsonElement)
+                android.util.Log.d("WaterMeterApp", "[API] ได้รับข้อมูลลูกค้าจำนวน: ${apiCustomers.size} รายการ")
+
+                if (apiCustomers.isNotEmpty()) {
+                    val fetchedHouses = apiCustomers.map { c ->
+                        val houseNum = c.customerNo?.ifBlank { c.address } ?: c.address ?: "N/A"
+                        val idToQuery = c.id?.ifBlank { houseNum } ?: houseNum
+                        
+                        val latestFromApi = try {
+                            val readingElement = RetrofitClient.apiService.getLatestReading(idToQuery)
+                            com.example.noai_test_app.data.parseLatestReadingJson(readingElement)
+                        } catch (_: Exception) {
+                            try {
+                                val readingElement = RetrofitClient.apiService.getLatestReading(houseNum)
+                                com.example.noai_test_app.data.parseLatestReadingJson(readingElement)
+                            } catch (_: Exception) {
+                                null
+                            }
+                        }
+                        val effectiveReading = latestFromApi ?: c.getEffectiveLastReading()
+
+                        HouseEntity(
+                            houseNumber = houseNum,
+                            ownerName = c.fullName ?: "ไม่ระบุชื่อ",
+                            status = HouseStatus.UNRECORDED.name,
+                            lastMonthReading = effectiveReading,
+                            currentMonthReading = null,
+                            calculatedBill = null,
+                            note = null,
+                            isSynced = false
+                        )
+                    }
+                    for (entity in fetchedHouses) {
+                        val existing = houseDao.getHouseByNumber(entity.houseNumber)
+                        if (existing == null) {
+                            houseDao.insertHouse(entity)
+                        } else {
+                            houseDao.updateHouse(
+                                existing.copy(
+                                    ownerName = entity.ownerName,
+                                    lastMonthReading = entity.lastMonthReading
+                                )
+                            )
+                        }
+                    }
+                    withContext(Dispatchers.Main) {
+                        apiError = null
+                    }
+                } else if (houseDao.getCount() == 0) {
+                    withContext(Dispatchers.Main) {
+                        apiError = "ℹ️ เชื่อมต่อ API สำเร็จ แต่ไม่พบข้อมูลผู้ใช้น้ำในเซิร์ฟเวอร์ (0 รายการ)"
+                    }
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("WaterMeterApp", "[API] ❌ เรียก GET customers ล้มเหลว: ${e.message}", e)
+                withContext(Dispatchers.Main) {
+                    apiError = "⚠️ ไม่สามารถเชื่อมต่อ API (${RetrofitClient.BASE_URL}) ได้: ${e.localizedMessage ?: "เกิดข้อผิดพลาดในการเชื่อมต่อเครือข่าย"}"
+                }
+            } finally {
+                withContext(Dispatchers.Main) {
+                    isLoading = false
                 }
             }
         }
@@ -80,7 +166,7 @@ class HouseViewModel(application: Application) : AndroidViewModel(application) {
         return null
     }
 
-    // ฟังก์ชันส่งข้อมูลเลขมิเตอร์ที่จดแล้วขึ้น jsonplaceholder (POST)
+    // ฟังก์ชันส่งข้อมูลเลขมิเตอร์ที่จดแล้วขึ้น API /readings
     fun syncUnsyncedData() {
         viewModelScope.launch(Dispatchers.IO) {
             android.util.Log.d("WaterMeterApp", "=== [Sync] เริ่มต้นกดปุ่ม 'ส่งข้อมูลทั้งหมดขึ้นเซิร์ฟเวอร์' ===")
@@ -106,18 +192,18 @@ class HouseViewModel(application: Application) : AndroidViewModel(application) {
 
                 for (entity in unsyncedList) {
                     val house = entity.toHouse()
-                    val request = PostMeterRequest(
-                        title = "บ้านเลขที่ ${house.houseNumber} (${house.status.label})",
-                        body = "เจ้าของ: ${house.ownerName}, มิเตอร์เดือนนี้: ${house.currentMonthReading ?: "N/A"}, ค่าน้ำ: ${house.calculatedBill ?: 0} บาท, หมายเหตุ: ${house.note ?: "-"}"
+                    val request = com.example.noai_test_app.data.RecordReadingRequest(
+                        meterId = house.houseNumber,
+                        prevReading = house.lastMonthReading,
+                        currReading = house.currentMonthReading,
+                        readingValue = house.currentMonthReading ?: 0,
+                        note = house.note
                     )
 
-                    android.util.Log.d("WaterMeterApp", "[Sync] กำลัง POST ข้อมูลบ้านเลขที่ ${house.houseNumber} ไปยัง jsonplaceholder...")
-                    // POST ไปยัง jsonplaceholder.typicode.com/posts
-                    val response = RetrofitClient.apiService.postMeterData(request)
-                    if (response.id > 0) {
-                        syncedNumbers.add(house.houseNumber)
-                        android.util.Log.d("WaterMeterApp", "[Sync] ✅ ส่งบ้านเลขที่ ${house.houseNumber} สำเร็จ! (Post ID: ${response.id})")
-                    }
+                    android.util.Log.d("WaterMeterApp", "[Sync] กำลัง POST ข้อมูลบ้านเลขที่ ${house.houseNumber} ไปยัง API /readings...")
+                    RetrofitClient.apiService.recordReading(request)
+                    syncedNumbers.add(house.houseNumber)
+                    android.util.Log.d("WaterMeterApp", "[Sync] ✅ ส่งบ้านเลขที่ ${house.houseNumber} สำเร็จ!")
                 }
 
                 if (syncedNumbers.isNotEmpty()) {

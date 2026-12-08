@@ -30,7 +30,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun EmployeeScreen(onLogout: () -> Unit) {
+fun EmployeeScreen(
+    onLogout: () -> Unit
+) {
     var showLogoutDialog by rememberSaveable { mutableStateOf(false) }
 
     if (showLogoutDialog) {
@@ -83,68 +85,83 @@ fun EmployeeScreen(onLogout: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(20.dp),
+                .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(modifier = Modifier.height(20.dp))
+            // API Connection Status Banner
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 16.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFE3F2FD))
+            ) {
+                Text(
+                    text = "🌐 เชื่อมต่อ API: ${com.example.noai_test_app.data.RetrofitClient.BASE_URL}",
+                    color = Color(0xFF0D47A1),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp)
+                )
+            }
 
-            // Employee Card
+            // Employee Self Card (LoggedIn User)
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5)),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
-                Column(modifier = Modifier.padding(20.dp)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
                     Text(
-                        text = "👤 ข้อมูลส่วนตัวพนักงาน",
+                        text = "👤 ข้อมูลผู้ใช้ปัจจุบัน",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.Black
+                        color = Color.Black,
+                        textAlign = TextAlign.Center
                     )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text(
-                        text = "ชื่อ-นามสกุล: สมชาย ใจทำงาน",
-                        fontSize = 15.sp,
-                        color = Color.DarkGray
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                     Text(
                         text = "ชื่อผู้ใช้ (Username): user123",
                         fontSize = 15.sp,
-                        color = Color.DarkGray
+                        color = Color.DarkGray,
+                        textAlign = TextAlign.Center
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "ตำแหน่ง: เจ้าหน้าที่จดมิเตอร์น้ำประปา (เขต 1)",
+                        text = "ตำแหน่ง: เจ้าหน้าที่จดมิเตอร์น้ำประปา",
                         fontSize = 15.sp,
-                        color = Color.DarkGray
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "เบอร์โทรศัพท์: 089-123-4567",
-                        fontSize = 15.sp,
-                        color = Color.DarkGray
+                        color = Color.DarkGray,
+                        textAlign = TextAlign.Center
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(40.dp))
+            Spacer(modifier = Modifier.weight(1f))
 
             // Logout Button
             Button(
                 onClick = { showLogoutDialog = true },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp),
+                    .height(48.dp),
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB71C1C))
             ) {
                 Text(
                     text = "ออกจากระบบ",
-                    fontSize = 16.sp,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    color = Color.White,
+                    textAlign = TextAlign.Center
                 )
             }
         }

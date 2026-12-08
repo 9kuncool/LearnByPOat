@@ -24,31 +24,61 @@ class UserViewModel(application: Application) : AndroidViewModel(application) {
     var offlineMessage by mutableStateOf<String?>(null)
         private set
 
+    var apiError by mutableStateOf<String?>(null)
+        private set
+
+    var isLoading by mutableStateOf(false)
+        private set
+
     init {
         fetchUsers()
     }
 
     fun fetchUsers() {
         viewModelScope.launch(Dispatchers.IO) {
+            withContext(Dispatchers.Main) {
+                isLoading = true
+                apiError = null
+            }
             try {
-                // Fetch users using Retrofit
-                val fetchedUsers = RetrofitClient.apiService.getUsers()
+                // 1. พยายามเรียก GET /customers หรือ /api/customers จาก API Server
+                val jsonElement = try {
+                    RetrofitClient.apiService.getCustomersRaw()
+                } catch (_: Exception) {
+                    RetrofitClient.apiService.getApiCustomersRaw()
+                }
+                val customers = com.example.noai_test_app.data.parseCustomersJson(jsonElement)
+                val fetchedUsers = customers.mapIndexed { index, c ->
+                    User(
+                        id = index + 1,
+                        name = c.fullName ?: "ไม่ระบุชื่อ",
+                        username = c.customerNo ?: "N/A",
+                        email = c.email ?: "-",
+                        phone = c.phone ?: "-",
+                        website = "ประเภท: ${c.customerType ?: "individual"} | ใช้น้ำ: ${c.monthlyUsage ?: 0} หน่วย"
+                    )
+                }
 
-                // Cache in Room DB
                 userDao.insertAll(fetchedUsers.map { UserEntity.fromUser(it) })
 
                 withContext(Dispatchers.Main) {
                     _usersList.clear()
                     _usersList.addAll(fetchedUsers)
                     offlineMessage = null
+                    apiError = null
                 }
             } catch (e: Exception) {
-                // Offline or error -> Load from cache
+                // 2. หากไม่สามารถดึงจาก API ได้ ให้ดึงจากข้อมูลแคชใน Room DB
                 val cachedEntities = userDao.getAllUsersSync()
                 withContext(Dispatchers.Main) {
                     _usersList.clear()
                     _usersList.addAll(cachedEntities.map { it.toUser() })
-                    offlineMessage = "⚠️ ไม่มีอินเทอร์เน็ต - กำลังแสดงข้อมูลแคชล่าสุดในเครื่อง"
+                    apiError = "⚠️ ไม่สามารถเชื่อมต่อ API (http://10.0.2.2:8000/api/customers) ได้: ${e.localizedMessage ?: "ข้อผิดพลาดในการเชื่อมต่อเครือข่าย"}"
+                    offlineMessage = "⚠️ ไม่สามารถเชื่อมต่อ API (http://10.0.2.2:8000/api/customers) - กำลังแสดงข้อมูลแคชล่าสุดในเครื่อง"
+                }
+            } finally {
+                withContext(Dispatchers.Main) {
+                    isLoading = false
                 }
             }
         }
