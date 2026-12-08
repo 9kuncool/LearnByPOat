@@ -73,28 +73,33 @@ class HouseViewModel(application: Application) : AndroidViewModel(application) {
                         val houseNum = c.customerNo?.ifBlank { c.address } ?: c.address ?: "N/A"
                         val idToQuery = c.id?.ifBlank { houseNum } ?: houseNum
                         
-                        val latestFromApi = try {
+                        val readingData = try {
                             val readingElement = RetrofitClient.apiService.getLatestReading(idToQuery)
-                            com.example.noai_test_app.data.parseLatestReadingJson(readingElement)
+                            com.example.noai_test_app.data.parseLatestReadingDetails(readingElement)
                         } catch (_: Exception) {
                             try {
                                 val readingElement = RetrofitClient.apiService.getLatestReading(houseNum)
-                                com.example.noai_test_app.data.parseLatestReadingJson(readingElement)
+                                com.example.noai_test_app.data.parseLatestReadingDetails(readingElement)
                             } catch (_: Exception) {
                                 null
                             }
                         }
-                        val effectiveReading = latestFromApi ?: c.getEffectiveLastReading()
+
+                        val prevReading = readingData?.prevReading ?: c.getEffectiveLastReading()
+                        val currReading = readingData?.currReading
+
+                        val bill = if (currReading != null && currReading >= prevReading) calcBill(prevReading, currReading) else null
+                        val houseStatus = if (bill != null) HouseStatus.RECORDED else HouseStatus.UNRECORDED
 
                         HouseEntity(
                             houseNumber = houseNum,
                             ownerName = c.fullName ?: "ไม่ระบุชื่อ",
-                            status = HouseStatus.UNRECORDED.name,
-                            lastMonthReading = effectiveReading,
-                            currentMonthReading = null,
-                            calculatedBill = null,
+                            status = houseStatus.name,
+                            lastMonthReading = if (prevReading > 0) prevReading else 100,
+                            currentMonthReading = currReading,
+                            calculatedBill = if (bill != null && bill >= 0) bill else null,
                             note = null,
-                            isSynced = false
+                            isSynced = bill != null
                         )
                     }
                     for (entity in fetchedHouses) {
@@ -102,10 +107,17 @@ class HouseViewModel(application: Application) : AndroidViewModel(application) {
                         if (existing == null) {
                             houseDao.insertHouse(entity)
                         } else {
+                            val updatedStatus = if (entity.status == HouseStatus.RECORDED.name) entity.status else existing.status
+                            val updatedCurrReading = if (entity.currentMonthReading != null) entity.currentMonthReading else existing.currentMonthReading
+                            val updatedBill = if (entity.calculatedBill != null) entity.calculatedBill else existing.calculatedBill
+
                             houseDao.updateHouse(
                                 existing.copy(
                                     ownerName = entity.ownerName,
-                                    lastMonthReading = entity.lastMonthReading
+                                    status = updatedStatus,
+                                    lastMonthReading = entity.lastMonthReading,
+                                    currentMonthReading = updatedCurrReading,
+                                    calculatedBill = updatedBill
                                 )
                             )
                         }

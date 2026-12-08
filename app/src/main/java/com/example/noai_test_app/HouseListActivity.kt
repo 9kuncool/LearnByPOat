@@ -553,25 +553,47 @@ fun HouseItem(house: House, onClick: () -> Unit) {
                 color = Color.DarkGray
             )
             Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "มิเตอร์เดือนก่อน: ${house.lastMonthReading} หน่วย",
-                fontSize = 13.sp,
-                color = Color.Gray
-            )
-            val isRecorded = (house.status == HouseStatus.RECORDED) && (house.calculatedBill != null)
+
+            val isRecorded = (house.status == HouseStatus.RECORDED) && (house.currentMonthReading != null)
             if (isRecorded) {
+                val curr = house.currentMonthReading!!
+                val prev = house.lastMonthReading
+                val unitsUsed = if (curr >= prev) (curr - prev) else 0
+                val bill = house.calculatedBill ?: com.example.noai_test_app.model.calcBill(prev, curr)
+
                 Text(
-                    text = "ยอดค่าน้ำ: ${house.calculatedBill} บาท",
+                    text = "มิเตอร์เดือนก่อน: $prev | เดือนนี้: $curr หน่วย",
                     fontSize = 13.sp,
+                    color = Color.DarkGray
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "ใช้น้ำไป: $unitsUsed หน่วย",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF1565C0)
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "ยอดค่าน้ำ: $bill บาท",
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF2E7D32)
                 )
-            } else if (!house.note.isNullOrBlank()) {
+            } else {
                 Text(
-                    text = "หมายเหตุ: ${house.note}",
+                    text = "มิเตอร์เดือนก่อน: ${house.lastMonthReading} หน่วย",
                     fontSize = 13.sp,
-                    color = Color(0xFFB71C1C)
+                    color = Color.Gray
                 )
+                if (!house.note.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "หมายเหตุ: ${house.note}",
+                        fontSize = 13.sp,
+                        color = Color(0xFFB71C1C)
+                    )
+                }
             }
         }
     }

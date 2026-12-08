@@ -58,7 +58,24 @@ fun HouseDetailScreen(
     house: House,
     onBackClick: () -> Unit,
     onSaveSuccess: (updatedHouse: House) -> Unit,
-    viewModel: HouseViewModel = androidx.lifecycle.viewmodel.compose.viewModel(),
+    viewModel: HouseViewModel = if (androidx.compose.ui.platform.LocalInspectionMode.current) {
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val previewApp = object : android.app.Application() {
+            init {
+                attachBaseContext(context)
+            }
+        }
+        androidx.lifecycle.viewmodel.compose.viewModel(
+            factory = object : androidx.lifecycle.ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
+                    return HouseViewModel(previewApp) as T
+                }
+            }
+        )
+    } else {
+        androidx.lifecycle.viewmodel.compose.viewModel()
+    },
     modifier: Modifier = Modifier
 ) {
     var thisMonthText by rememberSaveable {
@@ -308,6 +325,15 @@ fun HouseDetailScreen(
                         Text(
                             text = errorMessage!!,
                             color = Color.Red,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                    } else if (thisMonthVal != null && thisMonthVal >= house.lastMonthReading) {
+                        val unitsUsed = thisMonthVal - house.lastMonthReading
+                        Text(
+                            text = "💧 ปริมาณน้ำที่ใช้เดือนนี้: $unitsUsed หน่วย",
+                            color = Color(0xFF1565C0),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(top = 8.dp)

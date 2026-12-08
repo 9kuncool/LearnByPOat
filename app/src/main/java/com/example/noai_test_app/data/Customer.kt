@@ -24,7 +24,13 @@ fun parseCustomersJson(jsonElement: JsonElement): List<Customer> {
     }
 }
 
-fun parseLatestReadingJson(jsonElement: JsonElement): Int? {
+data class ReadingData(
+    val prevReading: Int? = null,
+    val currReading: Int? = null,
+    val unitsUsed: Int? = null
+)
+
+fun parseLatestReadingDetails(jsonElement: JsonElement): ReadingData? {
     return try {
         val obj = if (jsonElement.isJsonObject && jsonElement.asJsonObject.has("data")) {
             val dataVal = jsonElement.asJsonObject.get("data")
@@ -36,17 +42,19 @@ fun parseLatestReadingJson(jsonElement: JsonElement): Int? {
         }
 
         obj?.let {
-            if (it.has("prev_reading") && !it.get("prev_reading").isJsonNull) {
-                it.get("prev_reading").asInt
-            } else if (it.has("last_month_reading") && !it.get("last_month_reading").isJsonNull) {
-                it.get("last_month_reading").asInt
-            } else if (it.has("curr_reading") && !it.get("curr_reading").isJsonNull) {
-                it.get("curr_reading").asInt
-            } else if (it.has("reading_value") && !it.get("reading_value").isJsonNull) {
-                it.get("reading_value").asInt
-            } else {
-                null
-            }
+            val prev = if (it.has("prev_reading") && !it.get("prev_reading").isJsonNull) it.get("prev_reading").asInt
+                       else if (it.has("last_month_reading") && !it.get("last_month_reading").isJsonNull) it.get("last_month_reading").asInt
+                       else null
+
+            val curr = if (it.has("curr_reading") && !it.get("curr_reading").isJsonNull) it.get("curr_reading").asInt
+                       else if (it.has("reading_value") && !it.get("reading_value").isJsonNull) it.get("reading_value").asInt
+                       else null
+
+            val units = if (it.has("units_used") && !it.get("units_used").isJsonNull) it.get("units_used").asInt
+                        else if (prev != null && curr != null && curr >= prev) (curr - prev)
+                        else null
+
+            ReadingData(prevReading = prev, currReading = curr, unitsUsed = units)
         }
     } catch (_: Exception) {
         null
