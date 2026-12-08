@@ -17,4 +17,4 @@ def calc_bill(last_month: int, this_month: int) -> int:
 
 if __name__ == "__main__":
     # ตัวอย่างการทดสอบใช้งาน
-    print(f"{calc_bill(310, 340)} บาท")
+    print(f"{calc_bill(80, 92)} บาท")

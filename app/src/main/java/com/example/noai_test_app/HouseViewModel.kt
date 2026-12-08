@@ -95,7 +95,7 @@ class HouseViewModel(application: Application) : AndroidViewModel(application) {
                             houseNumber = houseNum,
                             ownerName = c.fullName ?: "ไม่ระบุชื่อ",
                             status = houseStatus.name,
-                            lastMonthReading = if (prevReading > 0) prevReading else 100,
+                            lastMonthReading = prevReading,
                             currentMonthReading = currReading,
                             calculatedBill = if (bill != null && bill >= 0) bill else null,
                             note = null,

@@ -93,8 +93,7 @@ data class Customer(
 ) {
     fun getEffectiveLastReading(): Int {
         val candidates = listOfNotNull(prevReading, lastMonthReading, lastReading, previousReading, monthlyUsage)
-        val nonZero = candidates.firstOrNull { it > 0 }
-        return nonZero ?: (candidates.firstOrNull() ?: 100)
+        return candidates.firstOrNull() ?: 0
     }
 }
 
