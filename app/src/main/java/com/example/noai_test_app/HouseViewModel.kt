@@ -178,23 +178,28 @@ class HouseViewModel(application: Application) : AndroidViewModel(application) {
         return null
     }
 
-    // ฟังก์ชันส่งข้อมูลเลขมิเตอร์ที่จดแล้วขึ้น API /readings
-    fun syncUnsyncedData() {
+    // ฟังก์ชันส่งข้อมูลเลขมิเตอร์ที่จดแล้วขึ้น API /readings (รองรับระบุรายการที่เลือก)
+    fun syncUnsyncedData(targetHouseNumbers: Set<String>? = null) {
         viewModelScope.launch(Dispatchers.IO) {
-            android.util.Log.d("WaterMeterApp", "=== [Sync] เริ่มต้นกดปุ่ม 'ส่งข้อมูลทั้งหมดขึ้นเซิร์ฟเวอร์' ===")
+            android.util.Log.d("WaterMeterApp", "=== [Sync] เริ่มต้นกดปุ่มส่งข้อมูลขึ้นเซิร์ฟเวอร์ ===")
             withContext(Dispatchers.Main) {
                 isSyncing = true
                 syncMessage = null
             }
 
             try {
-                val unsyncedList = houseDao.getUnsyncedHouses()
-                android.util.Log.d("WaterMeterApp", "[Sync] พบรายการบ้านที่ยังไม่ได้ส่ง (Unsynced): ${unsyncedList.size} รายการ")
+                val allUnsynced = houseDao.getUnsyncedHouses()
+                val unsyncedList = if (targetHouseNumbers != null) {
+                    allUnsynced.filter { targetHouseNumbers.contains(it.houseNumber) }
+                } else {
+                    allUnsynced
+                }
+                android.util.Log.d("WaterMeterApp", "[Sync] พบรายการบ้านที่ส่ง: ${unsyncedList.size} รายการ")
 
                 if (unsyncedList.isEmpty()) {
-                    android.util.Log.d("WaterMeterApp", "[Sync] ไม่มีรายการค้างส่ง ข้อมูลซิงค์ครบถ้วนแล้ว")
+                    android.util.Log.d("WaterMeterApp", "[Sync] ไม่มีรายการค้างส่ง")
                     withContext(Dispatchers.Main) {
-                        syncMessage = "ℹ️ ไม่มีข้อมูลที่ต้องส่ง (ส่งครบทุกรายการแล้ว)"
+                        syncMessage = "ℹ️ ไม่มีข้อมูลที่ต้องส่ง (โปรดเลือกรายการที่ต้องการส่ง)"
                         isSyncing = false
                     }
                     return@launch
@@ -206,6 +211,7 @@ class HouseViewModel(application: Application) : AndroidViewModel(application) {
                     val house = entity.toHouse()
                     val request = com.example.noai_test_app.data.RecordReadingRequest(
                         meterId = house.houseNumber,
+                        customerNo = house.houseNumber,
                         prevReading = house.lastMonthReading,
                         currReading = house.currentMonthReading,
                         readingValue = house.currentMonthReading ?: 0,
@@ -229,11 +235,11 @@ class HouseViewModel(application: Application) : AndroidViewModel(application) {
                     android.util.Log.d("WaterMeterApp", "=== [Sync] จบกระบวนการส่งข้อมูลสำเร็จ ===")
                 }
             } catch (e: Exception) {
-                android.util.Log.e("WaterMeterApp", "[Sync] ❌ เกิดข้อผิดพลาดในการส่งข้อมูล (โหมด Offline): ${e.message}", e)
+                android.util.Log.e("WaterMeterApp", "[Sync] ❌ เกิดข้อผิดพลาดในการส่งข้อมูล: ${e.message}", e)
                 withContext(Dispatchers.Main) {
-                    syncMessage = "⚠️ ไม่มีอินเทอร์เน็ต - ข้อมูลถูกเก็บบันทึกไว้ในเครื่องเรียบร้อยแล้ว รอส่งใหม่เมื่อมีเน็ต"
+                    val errDetail = e.localizedMessage ?: "ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้"
+                    syncMessage = "⚠️ ส่งไม่สำเร็จ ($errDetail) - ข้อมูลบันทึกปลอดภัยอยู่ในเครื่องแล้ว รอส่งใหม่เมื่อมีเน็ต"
                     isSyncing = false
-                    android.util.Log.d("WaterMeterApp", "=== [Sync] จบกระบวนการ (โหมด Offline: เก็บข้อมูลไว้ในเครื่องรอส่งใหม่) ===")
                 }
             }
         }

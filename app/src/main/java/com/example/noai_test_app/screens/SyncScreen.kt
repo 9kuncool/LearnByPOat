@@ -1,6 +1,7 @@
 package com.example.noai_test_app.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,9 +20,15 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -36,6 +43,13 @@ import com.example.noai_test_app.model.HouseStatus
 fun SyncScreen(viewModel: HouseViewModel) {
     val houses = viewModel.housesList
     val unsyncedHouses = houses.filter { (!it.isSynced) && (it.status != HouseStatus.UNRECORDED) }
+
+    // State สำหรับเก็บรายการบ้านเลขที่ที่เลือกส่ง
+    var selectedHouseNumbers by remember(unsyncedHouses) {
+        mutableStateOf(unsyncedHouses.map { it.houseNumber }.toSet())
+    }
+
+    val allSelected = unsyncedHouses.isNotEmpty() && selectedHouseNumbers.size == unsyncedHouses.size
 
     Column(
         modifier = Modifier
@@ -85,6 +99,12 @@ fun SyncScreen(viewModel: HouseViewModel) {
                         color = if (unsyncedHouses.isNotEmpty()) Color(0xFFE65100) else Color(0xFF1B5E20),
                         fontWeight = FontWeight.Bold
                     )
+                    Text(
+                        text = "เลือกแล้ว: ${selectedHouseNumbers.size} รายการ",
+                        fontSize = 14.sp,
+                        color = Color.Blue,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
 
@@ -107,12 +127,12 @@ fun SyncScreen(viewModel: HouseViewModel) {
                 }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             // Sync Action Button
             Button(
-                onClick = { viewModel.syncUnsyncedData() },
-                enabled = !viewModel.isSyncing,
+                onClick = { viewModel.syncUnsyncedData(selectedHouseNumbers) },
+                enabled = selectedHouseNumbers.isNotEmpty() && !viewModel.isSyncing,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp),
@@ -134,7 +154,7 @@ fun SyncScreen(viewModel: HouseViewModel) {
                     }
                 } else {
                     Text(
-                        text = "ส่งข้อมูลทั้งหมดขึ้นเซิร์ฟเวอร์",
+                        text = if (selectedHouseNumbers.isEmpty()) "โปรดเลือกรายการที่ต้องการส่ง" else "ส่งข้อมูลที่เลือก (${selectedHouseNumbers.size} รายการ)",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
@@ -142,15 +162,56 @@ fun SyncScreen(viewModel: HouseViewModel) {
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
-            Text(
-                text = "รายการที่รอส่ง:",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.Black
-            )
-            Spacer(modifier = Modifier.height(8.dp))
+            // Select All Header Row
+            if (unsyncedHouses.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.clickable {
+                            selectedHouseNumbers = if (allSelected) {
+                                emptySet()
+                            } else {
+                                unsyncedHouses.map { it.houseNumber }.toSet()
+                            }
+                        }
+                    ) {
+                        Checkbox(
+                            checked = allSelected,
+                            onCheckedChange = { checked ->
+                                selectedHouseNumbers = if (checked) {
+                                    unsyncedHouses.map { it.houseNumber }.toSet()
+                                } else {
+                                    emptySet()
+                                }
+                            },
+                            colors = CheckboxDefaults.colors(checkedColor = Color.Blue)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "เลือกทั้งหมด",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.Black
+                        )
+                    }
+
+                    Text(
+                        text = "เลือกแล้ว ${selectedHouseNumbers.size}/${unsyncedHouses.size} รายการ",
+                        fontSize = 13.sp,
+                        color = Color.Gray,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+            }
 
             if (unsyncedHouses.isEmpty()) {
                 Box(
@@ -171,50 +232,80 @@ fun SyncScreen(viewModel: HouseViewModel) {
                     modifier = Modifier.fillMaxSize()
                 ) {
                     items(unsyncedHouses) { house ->
+                        val isItemSelected = selectedHouseNumbers.contains(house.houseNumber)
+
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 4.dp),
+                                .padding(vertical = 4.dp)
+                                .clickable {
+                                    selectedHouseNumbers = if (isItemSelected) {
+                                        selectedHouseNumbers - house.houseNumber
+                                    } else {
+                                        selectedHouseNumbers + house.houseNumber
+                                    }
+                                },
                             shape = RoundedCornerShape(8.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (isItemSelected) Color(0xFFE3F2FD) else Color.White
+                            ),
                             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                    .padding(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column {
-                                    Text(
-                                        text = "บ้านเลขที่: ${house.houseNumber}",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp,
-                                        color = Color.Black
-                                    )
-                                    Text(
-                                        text = "เจ้าของ: ${house.ownerName}",
-                                        fontSize = 12.sp,
-                                        color = Color.DarkGray
-                                    )
-                                    Text(
-                                        text = "เดือนก่อน: ${house.lastMonthReading} ➔ เดือนนี้: ${house.currentMonthReading ?: "-"} หน่วย",
-                                        fontSize = 12.sp,
-                                        color = Color.Gray
-                                    )
-                                }
-                                Box(
+                                Checkbox(
+                                    checked = isItemSelected,
+                                    onCheckedChange = { checked ->
+                                        selectedHouseNumbers = if (checked) {
+                                            selectedHouseNumbers + house.houseNumber
+                                        } else {
+                                            selectedHouseNumbers - house.houseNumber
+                                        }
+                                    },
+                                    colors = CheckboxDefaults.colors(checkedColor = Color.Blue)
+                                )
+
+                                Row(
                                     modifier = Modifier
-                                        .background(Color(0xFFFFF3E0), shape = RoundedCornerShape(12.dp))
-                                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                                        .fillMaxWidth()
+                                        .padding(end = 8.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(
-                                        text = "ยังไม่ส่ง 📤",
-                                        color = Color(0xFFE65100),
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 11.sp
-                                    )
+                                    Column {
+                                        Text(
+                                            text = "บ้านเลขที่: ${house.houseNumber}",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp,
+                                            color = Color.Black
+                                        )
+                                        Text(
+                                            text = "เจ้าของ: ${house.ownerName}",
+                                            fontSize = 12.sp,
+                                            color = Color.DarkGray
+                                        )
+                                        Text(
+                                            text = "เดือนก่อน: ${house.lastMonthReading} ➔ เดือนนี้: ${house.currentMonthReading ?: "-"} หน่วย",
+                                            fontSize = 12.sp,
+                                            color = Color.Gray
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .background(Color(0xFFFFF3E0), shape = RoundedCornerShape(12.dp))
+                                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                                    ) {
+                                        Text(
+                                            text = "ยังไม่ส่ง 📤",
+                                            color = Color(0xFFE65100),
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 11.sp
+                                        )
+                                    }
                                 }
                             }
                         }

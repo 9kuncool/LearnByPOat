@@ -104,7 +104,9 @@ data class AddMeterRequest(
 )
 
 data class RecordReadingRequest(
-    @SerializedName("meter_id") val meterId: String,
+    @SerializedName("meter_id") val meterId: String? = null,
+    @SerializedName("customer_id") val customerId: String? = null,
+    @SerializedName("customer_no") val customerNo: String? = null,
     @SerializedName("prev_reading") val prevReading: Int? = null,
     @SerializedName("curr_reading") val currReading: Int? = null,
     @SerializedName("reading_value") val readingValue: Int? = null,
