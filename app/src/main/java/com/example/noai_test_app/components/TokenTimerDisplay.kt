@@ -20,7 +20,8 @@ import java.util.Locale
 
 @Composable
 fun TokenTimerDisplay(
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onTokenExpired: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val tokenManager = remember { TokenManager(context) }
@@ -28,13 +29,20 @@ fun TokenTimerDisplay(
     var remainingSeconds by remember { mutableLongStateOf(3600L) }
 
     LaunchedEffect(savedAt) {
-        val startTime = savedAt ?: System.currentTimeMillis()
-        val durationMs = 50_000L // 1 ชั่วโมง
+        val startTime = savedAt ?: return@LaunchedEffect
+        val durationMs = 3600_000L // 1 ชั่วโมง (3,600 วินาที)
         while (isActive) {
             val now = System.currentTimeMillis()
-            val remainingMs = maxOf(0L, (startTime + durationMs) - now)
-            remainingSeconds = remainingMs / 1000L
-            delay(1000L)
+            val remainingMs = (startTime + durationMs) - now
+            if (remainingMs <= 0L) {
+                remainingSeconds = 0L
+                // เมื่อเวลาหมดอายุ (00:00) ให้สั่ง Auto Logout ทันที
+                onTokenExpired?.invoke() ?: tokenManager.clearTokens()
+                break
+            } else {
+                remainingSeconds = remainingMs / 1000L
+                delay(1000L)
+            }
         }
     }
 
