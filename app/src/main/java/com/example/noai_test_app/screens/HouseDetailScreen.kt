@@ -48,6 +48,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.noai_test_app.HouseViewModel
+import com.example.noai_test_app.components.TokenTimerDisplay
 import com.example.noai_test_app.model.House
 import com.example.noai_test_app.model.HouseStatus
 import com.example.noai_test_app.ui.theme.NoAI_test_AppTheme
@@ -123,6 +124,9 @@ fun HouseDetailScreen(
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center
+                )
+                TokenTimerDisplay(
+                    modifier = Modifier.align(Alignment.CenterEnd)
                 )
             }
 

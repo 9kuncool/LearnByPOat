@@ -1,5 +1,10 @@
 package com.example.noai_test_app.screens
 
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import android.util.Log
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.foundation.background
@@ -8,13 +13,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
@@ -26,6 +31,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -46,16 +53,66 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import android.util.Log
+import com.example.noai_test_app.data.LoginRequest
+import com.example.noai_test_app.data.RetrofitClient
+import com.example.noai_test_app.data.TokenManager
 import com.example.noai_test_app.ui.theme.NoAI_test_AppTheme
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+@Composable
+fun rememberIsNetworkAvailable(): Boolean {
+    val context = LocalContext.current
+    var isConnected by remember { mutableStateOf(isNetworkConnected(context)) }
+
+    DisposableEffect(context) {
+        val connectivityManager = context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                isConnected = true
+            }
+            override fun onLost(network: Network) {
+                isConnected = isNetworkConnected(context)
+            }
+        }
+
+        try {
+            val request = NetworkRequest.Builder()
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .build()
+            connectivityManager?.registerNetworkCallback(request, callback)
+        } catch (_: Exception) {
+            isConnected = isNetworkConnected(context)
+        }
+
+        onDispose {
+            try {
+                connectivityManager?.unregisterNetworkCallback(callback)
+            } catch (_: Exception) {}
+        }
+    }
+
+    return isConnected
+}
+
+private fun isNetworkConnected(context: android.content.Context): Boolean {
+    val connectivityManager = context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+    val activeNetwork = connectivityManager.activeNetwork ?: return false
+    val capabilities = connectivityManager.getNetworkCapabilities(activeNetwork) ?: return false
+    return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+           (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ||
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))
+}
 
 @Composable
 fun LoginScreen(
     onLoginSuccess: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    val tokenManager = remember { TokenManager(context) }
+    val isNetworkAvailable = rememberIsNetworkAvailable()
+
     // ถ้ากำหนดเป็น false จะข้ามหน้า Login และเข้าสู่ระบบทันที
     val showLoginScreen = true
 
@@ -120,8 +177,30 @@ fun LoginScreen(
             text = "ระบบบันทึกมิเตอร์น้ำ",
             fontSize = 16.sp,
             color = Color.Gray,
-            modifier = Modifier.padding(top = 4.dp, bottom = 24.dp)
+            modifier = Modifier.padding(top = 4.dp, bottom = 16.dp)
         )
+
+        // First-time Login Internet Notice Banner (แสดงเฉพาะกรณีไม่มีการเชื่อมต่ออินเทอร์เน็ต)
+        if (!isNetworkAvailable) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 20.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3E0))
+            ) {
+                Text(
+                    text = "⚠️ การเข้าสู่ระบบครั้งแรกต้องเชื่อมต่ออินเทอร์เน็ต",
+                    color = Color(0xFFE65100),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp)
+                )
+            }
+        }
 
         // Inputs Container (Username & Password with Shake Effect)
         Column(
@@ -163,7 +242,6 @@ fun LoginScreen(
                 onValueChange = { input ->
                     password = input
                     errorMessage = null
-                    Log.d("PasswordDebug", "Password Typed: $input, Length: ${input.length}, isVisible: $isPasswordVisible")
                 },
                 label = { Text("รหัสผ่าน (Password)") },
                 placeholder = { Text("กรอกรหัสผ่าน เช่น 123456") },
@@ -221,29 +299,67 @@ fun LoginScreen(
         // Login Button
         Button(
             onClick = {
-                val mockUsername = "admin"
-                val mockPassword = "123456"
+                val inputUsername = username.trim()
+                val inputPassword = password.trim()
 
                 when {
-                    username.isEmpty() || password.isEmpty() -> {
+                    inputUsername.isEmpty() || inputPassword.isEmpty() -> {
                         triggerError("⚠️ กรุณากรอกชื่อผู้ใช้และรหัสผ่านให้ครบถ้วน")
-                    }
-                    username.isBlank() || password.isBlank() -> {
-                        triggerError("⚠️ กรุณากรอกข้อมูลโดยต้องไม่เป็นช่องว่าง")
                     }
                     username.contains(" ") || password.contains(" ") -> {
                         triggerError("⚠️ ชื่อผู้ใช้และรหัสผ่านต้องไม่มีช่องว่าง (Space)")
-                    }
-                    username != mockUsername || password != mockPassword -> {
-                        triggerError("⚠️ ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง (ลองใช้ admin / 123456)")
                     }
                     else -> {
                         errorMessage = null
                         isLoading = true
                         coroutineScope.launch {
-                            delay(1000L) // Simulating login processing
+                            val request = LoginRequest(username = inputUsername, password = inputPassword)
+                            var isLoginSuccess = false
+
+                            // 1. พยายามยิง API จริง
+                            try {
+                                val response = try {
+                                    RetrofitClient.apiService.login(request)
+                                } catch (_: Exception) {
+                                    RetrofitClient.apiService.loginApi(request)
+                                }
+
+                                val token = response.token ?: response.accessToken
+                                if (!token.isNullOrBlank()) {
+                                    tokenManager.saveTokens(
+                                        accessToken = token,
+                                        refreshToken = null,
+                                        userId = response.user?.id,
+                                        username = response.user?.username ?: inputUsername
+                                    )
+                                    isLoginSuccess = true
+                                    Log.d("LoginScreen", "✅ API Login Success! Token: $token")
+                                }
+                            } catch (e: Exception) {
+                                Log.d("LoginScreen", "⚠️ Server API Login Failed or Offline: ${e.localizedMessage}")
+                            }
+
+                            // 2. หาก API ไม่สำเร็จ ให้ตรวจสอบ Mock Credentials (admin / 123456)
+                            if (!isLoginSuccess) {
+                                if (inputUsername == "admin" && inputPassword == "123456") {
+                                    val mockToken = "mock_bearer_token_admin_123456"
+                                    tokenManager.saveTokens(
+                                        accessToken = mockToken,
+                                        refreshToken = "mock_refresh_token_admin",
+                                        userId = "mock_admin_1",
+                                        username = "admin"
+                                    )
+                                    isLoginSuccess = true
+                                    Log.d("LoginScreen", "✅ Mock Login Success! Token: $mockToken")
+                                }
+                            }
+
                             isLoading = false
-                            onLoginSuccess()
+                            if (isLoginSuccess) {
+                                onLoginSuccess()
+                            } else {
+                                triggerError("⚠️ ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง (หรือลองใช้ admin / 123456)")
+                            }
                         }
                     }
                 }

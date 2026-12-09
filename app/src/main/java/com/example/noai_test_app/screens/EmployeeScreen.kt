@@ -17,22 +17,33 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.noai_test_app.components.TokenTimerDisplay
+import com.example.noai_test_app.data.TokenManager
 
 @Composable
 fun EmployeeScreen(
+    username: String? = null,
     onLogout: () -> Unit
 ) {
+    val context = LocalContext.current
+    val tokenManager = remember { TokenManager(context) }
+    val storedUsername by tokenManager.username.collectAsState(initial = null)
+    val displayUsername = (username ?: storedUsername)?.ifBlank { null } ?: "ไม่ระบุ"
+
     var showLogoutDialog by rememberSaveable { mutableStateOf(false) }
 
     if (showLogoutDialog) {
@@ -79,6 +90,9 @@ fun EmployeeScreen(
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center
+            )
+            TokenTimerDisplay(
+                modifier = Modifier.align(Alignment.CenterEnd)
             )
         }
 
@@ -130,7 +144,7 @@ fun EmployeeScreen(
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "ชื่อผู้ใช้ (Username): user123",
+                        text = "ชื่อผู้ใช้ : $displayUsername",
                         fontSize = 15.sp,
                         color = Color.DarkGray,
                         textAlign = TextAlign.Center

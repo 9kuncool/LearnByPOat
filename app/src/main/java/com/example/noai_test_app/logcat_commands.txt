@@ -1,0 +1,24 @@
+===================================================================
+📌 สรุป Tag Logcat เกี่ยวกับ API ในโปรเจค
+===================================================================
+
+โฟลเดอร์รวบรวมไฟล์คู่มือฉบับเต็มอยู่ที่:
+/logcat_commands/
+  - README.md
+  - api_logcat_tags.md
+  - adb_logcat_commands.txt
+
+-------------------------------------------------------------------
+🏷️ รายชื่อ Tags ที่ใช้งาน:
+1. WaterMeterApp_API : ดู HTTP Request/Response, Auth Headers, Error 401/500
+2. WaterMeterApp     : ดูการดึงข้อมูล GET /customers, การคำนวณค่าน้ำ, และการ POST Sync ข้อมูล
+3. LoginScreen       : ดูสถานะการเข้าสู่ระบบ ล็อกอินสำเร็จพร้อม JWT Token
+4. TokenManager      : ดูการบันทึก Access Token ลง DataStore Preferences
+
+-------------------------------------------------------------------
+💻 คำสั่ง ADB Terminal:
+adb logcat -s WaterMeterApp_API:D WaterMeterApp:D LoginScreen:D TokenManager:D
+
+-------------------------------------------------------------------
+🔍 Android Studio Logcat Filter:
+tag:WaterMeterApp_API | tag:WaterMeterApp | tag:LoginScreen | tag:TokenManager

@@ -36,6 +36,25 @@ class HouseViewModel(application: Application) : AndroidViewModel(application) {
     var isLoading by mutableStateOf(false)
         private set
 
+    var showUpdateSuccessDialog by mutableStateOf(false)
+        private set
+
+    var lastSyncSuccessTitle by mutableStateOf("✅ ซิงค์ข้อมูลสำเร็จ")
+        private set
+
+    var lastSyncSuccessMessage by mutableStateOf("อัปเดตข้อมูลล่าสุดแล้ว")
+        private set
+
+    fun dismissUpdateSuccessDialog() {
+        showUpdateSuccessDialog = false
+    }
+
+    fun triggerUpdateSuccessDialog(title: String = "✅ ซิงค์ข้อมูลสำเร็จ", message: String = "อัปเดตข้อมูลล่าสุดแล้ว") {
+        lastSyncSuccessTitle = title
+        lastSyncSuccessMessage = message
+        showUpdateSuccessDialog = true
+    }
+
     init {
         observeHouses()
         fetchHousesFromApi()
@@ -52,7 +71,7 @@ class HouseViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun fetchHousesFromApi() {
+    fun fetchHousesFromApi(isManual: Boolean = false) {
         viewModelScope.launch(Dispatchers.IO) {
             withContext(Dispatchers.Main) {
                 isLoading = true
@@ -143,6 +162,11 @@ class HouseViewModel(application: Application) : AndroidViewModel(application) {
                     }
                     withContext(Dispatchers.Main) {
                         apiError = null
+                        if (isManual) {
+                            lastSyncSuccessTitle = "✅ ดึงข้อมูลสำเร็จ"
+                            lastSyncSuccessMessage = "อัปเดตข้อมูลล่าสุดจากเซิร์ฟเวอร์เรียบร้อยแล้ว"
+                            showUpdateSuccessDialog = true
+                        }
                     }
                 } else if (houseDao.getCount() == 0) {
                     withContext(Dispatchers.Main) {
@@ -225,23 +249,43 @@ class HouseViewModel(application: Application) : AndroidViewModel(application) {
                 }
 
                 val syncedNumbers = mutableListOf<String>()
+                val billingMonthFormatted = java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.US).format(java.util.Date())
 
                 for (entity in unsyncedList) {
                     val house = entity.toHouse()
                     val cleanId = house.houseNumber.split(" ").firstOrNull()?.trim() ?: house.houseNumber
-                    val finalMeterId = house.meterId ?: cleanId
+                    val meterIdInt = house.meterId?.toIntOrNull() ?: cleanId.toIntOrNull() ?: 10
+
+                    // 1. ตรวจสอบเลขมิเตอร์ล่าสุดจากเซิร์ฟเวอร์ก่อนส่ง (ป้องกันเลขมิเตอร์น้อยกว่าเดือนก่อนบนเซิร์ฟเวอร์)
+                    val serverLatestReading = try {
+                        val readingElement = RetrofitClient.apiService.getLatestReading(meterIdInt.toString())
+                        com.example.noai_test_app.data.parseLatestReadingDetails(readingElement)
+                    } catch (_: Exception) {
+                        null
+                    }
+
+                    val serverLastReading = serverLatestReading?.currReading ?: serverLatestReading?.prevReading
+                    val realPrevReading = if (serverLastReading != null && serverLastReading > house.lastMonthReading) {
+                        serverLastReading
+                    } else {
+                        house.lastMonthReading
+                    }
+
+                    val currentReading = house.currentMonthReading
+                    val effectiveCurrReading = currentReading ?: realPrevReading
+                    val calculatedUnits = if (currentReading != null && currentReading >= realPrevReading) {
+                        currentReading - realPrevReading
+                    } else 0
 
                     val request = com.example.noai_test_app.data.RecordReadingRequest(
-                        meterId = finalMeterId,
-                        customerId = house.meterId ?: cleanId,
-                        customerNo = house.houseNumber,
-                        prevReading = house.lastMonthReading,
-                        currReading = house.currentMonthReading,
-                        readingValue = house.currentMonthReading ?: 0,
-                        note = house.note
+                        meterId = meterIdInt,
+                        billingMonth = billingMonthFormatted,
+                        prevReading = realPrevReading,
+                        currReading = effectiveCurrReading,
+                        unitsUsed = calculatedUnits
                     )
 
-                    android.util.Log.d("WaterMeterApp", "[Sync] กำลัง POST ข้อมูลบ้านเลขที่ ${house.houseNumber} (meterId: $finalMeterId) ไปยัง API /readings...")
+                    android.util.Log.d("WaterMeterApp", "[Sync] กำลัง POST ข้อมูลบ้านเลขที่ ${house.houseNumber} (meter_id: $meterIdInt, billing_month: $billingMonthFormatted, prev: $realPrevReading, curr: $effectiveCurrReading, units: $calculatedUnits) ไปยัง API /readings...")
                     RetrofitClient.apiService.recordReading(request)
                     syncedNumbers.add(house.houseNumber)
                     android.util.Log.d("WaterMeterApp", "[Sync] ✅ ส่งบ้านเลขที่ ${house.houseNumber} สำเร็จ!")
@@ -254,16 +298,36 @@ class HouseViewModel(application: Application) : AndroidViewModel(application) {
 
                 withContext(Dispatchers.Main) {
                     syncMessage = "✅ ส่งข้อมูลสำเร็จแล้ว ${syncedNumbers.size} รายการ (ขึ้น 'ส่งแล้ว')"
+                    lastSyncSuccessTitle = "✅ ส่งข้อมูลสำเร็จ"
+                    lastSyncSuccessMessage = "ส่งข้อมูลขึ้นเซิร์ฟเวอร์เรียบร้อยแล้ว (${syncedNumbers.size} รายการ)"
+                    showUpdateSuccessDialog = true
                     isSyncing = false
                     android.util.Log.d("WaterMeterApp", "=== [Sync] จบกระบวนการส่งข้อมูลสำเร็จ ===")
                 }
             } catch (e: retrofit2.HttpException) {
                 val statusCode = e.code()
-                val errorMsg = e.message()
-                val errorBody = try { e.response()?.errorBody()?.string() } catch (_: Exception) { null }
-                android.util.Log.e("WaterMeterApp", "❌ [SERVER ERROR DETECTED] Status Code: $statusCode | Msg: $errorMsg | Body: $errorBody", e)
+                val rawErrorBody = try { e.response()?.errorBody()?.string() } catch (_: Exception) { null }
+                val parsedDetail = try {
+                    if (!rawErrorBody.isNullOrBlank()) {
+                        val jsonObj = org.json.JSONObject(rawErrorBody)
+                        when {
+                            jsonObj.has("message") -> jsonObj.getString("message")
+                            jsonObj.has("error") -> jsonObj.getString("error")
+                            jsonObj.has("msg") -> jsonObj.getString("msg")
+                            else -> rawErrorBody
+                        }
+                    } else null
+                } catch (_: Exception) {
+                    rawErrorBody
+                }
+
+                var displayDetail = parsedDetail?.ifBlank { null } ?: rawErrorBody?.ifBlank { null } ?: e.message()
+                if (statusCode == 422 && displayDetail.contains("น้อยกว่าเดือนก่อน")) {
+                    displayDetail = "เลขมิเตอร์ที่จดน้อยกว่าหรือเท่ากับเลขมิเตอร์ล่าสุดในระบบเซิร์ฟเวอร์ (โปรดแก้ไขเลขมิเตอร์ให้มากกว่าเดือนก่อน)"
+                }
+                android.util.Log.e("WaterMeterApp", "❌ [SERVER ERROR DETECTED] Status Code: $statusCode | Detail: $displayDetail", e)
                 withContext(Dispatchers.Main) {
-                    syncMessage = "⚠️ Server Error ($statusCode $errorMsg) - ${errorBody ?: "เกิดข้อผิดพลาดบนเซิร์ฟเวอร์"}"
+                    syncMessage = "⚠️ Server Error ($statusCode): $displayDetail"
                     isSyncing = false
                 }
             } catch (e: Exception) {

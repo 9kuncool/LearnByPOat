@@ -10,6 +10,13 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 
 interface ApiService {
+    // === 0. Auth (ยืนยันตัวตน) ===
+    @POST("auth/login")
+    suspend fun login(@Body request: LoginRequest): LoginResponse
+
+    @POST("api/auth/login")
+    suspend fun loginApi(@Body request: LoginRequest): LoginResponse
+
     // === 1. Customers (ผู้ใช้น้ำ) ===
     @GET("customers")
     suspend fun getCustomersRaw(

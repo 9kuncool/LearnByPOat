@@ -179,14 +179,11 @@ data class AddMeterRequest(
 )
 
 data class RecordReadingRequest(
-    @SerializedName("meter_id") val meterId: String? = null,
-    @SerializedName("customer_id") val customerId: String? = null,
-    @SerializedName("customer_no") val customerNo: String? = null,
+    @SerializedName("meter_id") val meterId: Int? = null,
+    @SerializedName("billing_month") val billingMonth: String? = null,
     @SerializedName("prev_reading") val prevReading: Int? = null,
     @SerializedName("curr_reading") val currReading: Int? = null,
-    @SerializedName("reading_value") val readingValue: Int? = null,
-    @SerializedName("reading_date") val readingDate: String? = null,
-    @SerializedName("note") val note: String? = null
+    @SerializedName("units_used") val unitsUsed: Int? = null
 )
 
 data class GenerateBillRequest(
@@ -194,3 +191,23 @@ data class GenerateBillRequest(
     @SerializedName("month") val month: Int,
     @SerializedName("year") val year: Int
 )
+
+data class LoginRequest(
+    @SerializedName("username") val username: String,
+    @SerializedName("password") val password: String
+)
+
+data class LoginResponse(
+    @SerializedName("token") val token: String? = null,
+    @SerializedName("access_token") val accessToken: String? = null,
+    @SerializedName("message") val message: String? = null,
+    @SerializedName("user") val user: UserDto? = null
+)
+
+data class UserDto(
+    @SerializedName("id") val id: String? = null,
+    @SerializedName("username") val username: String? = null,
+    @SerializedName("name") val name: String? = null,
+    @SerializedName("role") val role: String? = null
+)
+

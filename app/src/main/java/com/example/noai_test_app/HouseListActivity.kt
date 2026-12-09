@@ -72,9 +72,18 @@ import com.example.noai_test_app.screens.LoginScreen
 import com.example.noai_test_app.screens.SyncScreen
 import com.example.noai_test_app.ui.theme.NoAI_test_AppTheme
 
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import com.example.noai_test_app.components.TokenTimerDisplay
+import com.example.noai_test_app.data.RetrofitClient
+import com.example.noai_test_app.data.TokenManager
+import kotlinx.coroutines.launch
+
 class HouseListActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        RetrofitClient.init(this)
         enableEdgeToEdge()
         setContent {
             NoAI_test_AppTheme {
@@ -91,16 +100,34 @@ class HouseListActivity : ComponentActivity() {
 
 @Composable
 fun MainAppScreen(modifier: Modifier = Modifier) {
-    var isLoggedIn by rememberSaveable { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val tokenManager = remember { TokenManager(context) }
+    val tokenState by tokenManager.accessToken.collectAsState(initial = null)
+    val coroutineScope = rememberCoroutineScope()
+
+    // ตั้งค่า Callback เมื่อ Session หมดอายุ (HTTP 401) ให้ Auto Logout ทันที
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        RetrofitClient.setOnSessionExpiredListener {
+            coroutineScope.launch {
+                tokenManager.clearTokens()
+            }
+        }
+    }
+
+    val isLoggedIn = !tokenState.isNullOrBlank()
 
     if (!isLoggedIn) {
         LoginScreen(
-            onLoginSuccess = { isLoggedIn = true },
+            onLoginSuccess = { /* DataStore จะอัปเดต tokenState ให้สลับหน้าอัตโนมัติ */ },
             modifier = modifier,
         )
     } else {
         MainAuthenticatedScreen(
-            onLogout = { isLoggedIn = false },
+            onLogout = {
+                coroutineScope.launch {
+                    tokenManager.clearTokens()
+                }
+            },
             modifier = modifier,
         )
     }
@@ -168,6 +195,40 @@ fun MainAuthenticatedScreen(
             label = "fab_angle"
         )
 
+        if (viewModel.showUpdateSuccessDialog && selectedTab != 1) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { viewModel.dismissUpdateSuccessDialog() },
+                title = {
+                    Text(
+                        text = viewModel.lastSyncSuccessTitle,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp,
+                        color = Color(0xFF2E7D32)
+                    )
+                },
+                text = {
+                    Text(
+                        text = viewModel.lastSyncSuccessMessage,
+                        fontSize = 15.sp,
+                        color = Color.Black
+                    )
+                },
+                confirmButton = {
+                    androidx.compose.material3.TextButton(
+                        onClick = { viewModel.dismissUpdateSuccessDialog() }
+                    ) {
+                        Text(
+                            text = "ตกลง",
+                            fontWeight = FontWeight.Bold,
+                            color = Color.Blue
+                        )
+                    }
+                },
+                shape = RoundedCornerShape(16.dp),
+                containerColor = Color.White
+            )
+        }
+
         Scaffold(
             modifier = modifier.fillMaxSize(),
             containerColor = Color.White,
@@ -178,7 +239,7 @@ fun MainAuthenticatedScreen(
                             if (selectedTab == 1) {
                                 viewModel.syncUnsyncedData()
                             } else {
-                                viewModel.fetchHousesFromApi()
+                                viewModel.fetchHousesFromApi(isManual = true)
                             }
                         }
                     },
@@ -187,8 +248,8 @@ fun MainAuthenticatedScreen(
                     contentColor = Color.White
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Refresh,
-                        contentDescription = "ซิงค์ข้อมูลอีกครั้ง",
+                        imageVector = if (selectedTab == 1) Icons.Default.Send else Icons.Default.Refresh,
+                        contentDescription = if (selectedTab == 1) "ส่งข้อมูลขึ้นเซิร์ฟเวอร์" else "ดึงข้อมูลล่าสุด",
                         tint = Color.White,
                         modifier = Modifier.rotate(if (isRotating) rotationAngle else 0f)
                     )
@@ -249,9 +310,15 @@ fun MainAuthenticatedScreen(
                     1 -> SyncScreen(
                         viewModel = viewModel
                     )
-                    2 -> EmployeeScreen(
-                        onLogout = onLogout
-                    )
+                    2 -> {
+                        val context = androidx.compose.ui.platform.LocalContext.current
+                        val tokenManager = remember { TokenManager(context) }
+                        val usernameState by tokenManager.username.collectAsState(initial = null)
+                        EmployeeScreen(
+                            username = usernameState,
+                            onLogout = onLogout
+                        )
+                    }
                 }
             }
         }
@@ -295,6 +362,9 @@ fun HouseListScreenContent(
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center
+            )
+            TokenTimerDisplay(
+                modifier = Modifier.align(Alignment.CenterEnd)
             )
         }
 

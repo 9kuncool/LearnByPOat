@@ -4,7 +4,10 @@
 
 # รายการ API Endpoints
 
-รายการ 8 หลัก API Endpoints (จัดหมวดหมู่ชัดเจนพร้อม Request / Response JSON Body):
+รายการ 9 หลัก API Endpoints:
+
+Auth:
+POST /auth/login เข้าสู่ระบบเพื่อรับ JWT Token
 ◦
 Customers:
 ▪

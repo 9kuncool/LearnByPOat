@@ -1,0 +1,24 @@
+===================================================================
+📜 คำสั่ง ADB Shell Logcat สำหรับกรองข้อมูลเกี่ยวกับ API
+===================================================================
+
+1. กรองเฉพาะ Tag เกี่ยวกับ API ทั้งหมดในโปรเจค:
+   adb logcat -s WaterMeterApp_API:D WaterMeterApp:D LoginScreen:D TokenManager:D
+
+2. กรองเฉพาะ Network Request/Response HTTP (Retrofit Client):
+   adb logcat -s WaterMeterApp_API:V
+
+3. กรองเฉพาะการเข้าสู่ระบบ (Login & Token):
+   adb logcat -s LoginScreen:D TokenManager:D
+
+4. กรองเฉพาะกระบวนการซิงค์ข้อมูลส่งขึ้นเซิร์ฟเวอร์ (Sync Process):
+   adb logcat WaterMeterApp:D *:S | grep "[Sync]"
+
+5. เคลียร์ข้อความ Logcat ก่อนเริ่มทดสอบระบบ:
+   adb logcat -c
+
+6. บันทึก Logcat เกี่ยวกับ API ลงไฟล์ข้อความ (Log File):
+   adb logcat -s WaterMeterApp_API:D WaterMeterApp:D LoginScreen:D TokenManager:D > api_logs.txt
+
+7. ดู Logcat บน PowerShell (Windows) แบบค้นหาเฉพาะคำว่า API หรือ Token:
+   adb logcat | Select-String -Pattern "WaterMeterApp", "LoginScreen", "TokenManager"
