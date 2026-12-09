@@ -71,10 +71,25 @@ class HouseViewModel(application: Application) : AndroidViewModel(application) {
                 if (apiCustomers.isNotEmpty()) {
                     val fetchedHouses = apiCustomers.map { c ->
                         val houseNum = c.customerNo?.ifBlank { c.address } ?: c.address ?: "N/A"
-                        val idToQuery = c.id?.ifBlank { houseNum } ?: houseNum
-                        
+                        val customerId = c.id?.ifBlank { houseNum } ?: houseNum
+
+                        // 1. ดึงข้อมูลมิเตอร์น้ำของผู้ใช้น้ำคนนี้ (จาก JSON ซ้อนกัน หรือยิง GET /meters/customer/{customerId})
+                        val primaryMeterId = c.getPrimaryMeterId()
+                        val realMeterId = try {
+                            if (!primaryMeterId.isNullOrBlank()) {
+                                primaryMeterId
+                            } else {
+                                val meterElement = RetrofitClient.apiService.getMetersByCustomer(customerId)
+                                com.example.noai_test_app.data.parseMeterIdJson(meterElement)
+                            }
+                        } catch (_: Exception) {
+                            null
+                        }
+
+                        // 2. ดึงเลขมิเตอร์ล่าสุดผ่าน GET /readings/meter/{meterId}/latest
+                        val targetMeterId = realMeterId ?: customerId
                         val readingData = try {
-                            val readingElement = RetrofitClient.apiService.getLatestReading(idToQuery)
+                            val readingElement = RetrofitClient.apiService.getLatestReading(targetMeterId)
                             com.example.noai_test_app.data.parseLatestReadingDetails(readingElement)
                         } catch (_: Exception) {
                             try {
@@ -86,10 +101,11 @@ class HouseViewModel(application: Application) : AndroidViewModel(application) {
                         }
 
                         val prevReading = readingData?.prevReading ?: c.getEffectiveLastReading()
-                        val currReading = readingData?.currReading
+                        val currReading = readingData?.currReading ?: c.getEffectiveCurrReading()
 
-                        val bill = if (currReading != null && currReading >= prevReading) calcBill(prevReading, currReading) else null
-                        val houseStatus = if (bill != null) HouseStatus.RECORDED else HouseStatus.UNRECORDED
+                        val calculatedBillFromLogic = if (currReading != null && currReading >= prevReading) calcBill(prevReading, currReading) else null
+                        val bill = c.getEffectiveBillAmount() ?: calculatedBillFromLogic
+                        val houseStatus = if (currReading != null || bill != null) HouseStatus.RECORDED else HouseStatus.UNRECORDED
 
                         HouseEntity(
                             houseNumber = houseNum,
@@ -99,7 +115,8 @@ class HouseViewModel(application: Application) : AndroidViewModel(application) {
                             currentMonthReading = currReading,
                             calculatedBill = if (bill != null && bill >= 0) bill else null,
                             note = null,
-                            isSynced = bill != null
+                            isSynced = bill != null,
+                            meterId = realMeterId
                         )
                     }
                     for (entity in fetchedHouses) {
@@ -110,6 +127,7 @@ class HouseViewModel(application: Application) : AndroidViewModel(application) {
                             val updatedStatus = if (entity.status == HouseStatus.RECORDED.name) entity.status else existing.status
                             val updatedCurrReading = if (entity.currentMonthReading != null) entity.currentMonthReading else existing.currentMonthReading
                             val updatedBill = if (entity.calculatedBill != null) entity.calculatedBill else existing.calculatedBill
+                            val updatedMeterId = entity.meterId ?: existing.meterId
 
                             houseDao.updateHouse(
                                 existing.copy(
@@ -117,7 +135,8 @@ class HouseViewModel(application: Application) : AndroidViewModel(application) {
                                     status = updatedStatus,
                                     lastMonthReading = entity.lastMonthReading,
                                     currentMonthReading = updatedCurrReading,
-                                    calculatedBill = updatedBill
+                                    calculatedBill = updatedBill,
+                                    meterId = updatedMeterId
                                 )
                             )
                         }
@@ -209,8 +228,12 @@ class HouseViewModel(application: Application) : AndroidViewModel(application) {
 
                 for (entity in unsyncedList) {
                     val house = entity.toHouse()
+                    val cleanId = house.houseNumber.split(" ").firstOrNull()?.trim() ?: house.houseNumber
+                    val finalMeterId = house.meterId ?: cleanId
+
                     val request = com.example.noai_test_app.data.RecordReadingRequest(
-                        meterId = house.houseNumber,
+                        meterId = finalMeterId,
+                        customerId = house.meterId ?: cleanId,
                         customerNo = house.houseNumber,
                         prevReading = house.lastMonthReading,
                         currReading = house.currentMonthReading,
@@ -218,7 +241,7 @@ class HouseViewModel(application: Application) : AndroidViewModel(application) {
                         note = house.note
                     )
 
-                    android.util.Log.d("WaterMeterApp", "[Sync] กำลัง POST ข้อมูลบ้านเลขที่ ${house.houseNumber} ไปยัง API /readings...")
+                    android.util.Log.d("WaterMeterApp", "[Sync] กำลัง POST ข้อมูลบ้านเลขที่ ${house.houseNumber} (meterId: $finalMeterId) ไปยัง API /readings...")
                     RetrofitClient.apiService.recordReading(request)
                     syncedNumbers.add(house.houseNumber)
                     android.util.Log.d("WaterMeterApp", "[Sync] ✅ ส่งบ้านเลขที่ ${house.houseNumber} สำเร็จ!")
@@ -233,6 +256,15 @@ class HouseViewModel(application: Application) : AndroidViewModel(application) {
                     syncMessage = "✅ ส่งข้อมูลสำเร็จแล้ว ${syncedNumbers.size} รายการ (ขึ้น 'ส่งแล้ว')"
                     isSyncing = false
                     android.util.Log.d("WaterMeterApp", "=== [Sync] จบกระบวนการส่งข้อมูลสำเร็จ ===")
+                }
+            } catch (e: retrofit2.HttpException) {
+                val statusCode = e.code()
+                val errorMsg = e.message()
+                val errorBody = try { e.response()?.errorBody()?.string() } catch (_: Exception) { null }
+                android.util.Log.e("WaterMeterApp", "❌ [SERVER ERROR DETECTED] Status Code: $statusCode | Msg: $errorMsg | Body: $errorBody", e)
+                withContext(Dispatchers.Main) {
+                    syncMessage = "⚠️ Server Error ($statusCode $errorMsg) - ${errorBody ?: "เกิดข้อผิดพลาดบนเซิร์ฟเวอร์"}"
+                    isSyncing = false
                 }
             } catch (e: Exception) {
                 android.util.Log.e("WaterMeterApp", "[Sync] ❌ เกิดข้อผิดพลาดในการส่งข้อมูล: ${e.message}", e)

@@ -143,7 +143,7 @@ fun MainAuthenticatedScreen(
     var selectedHouseNumber by rememberSaveable { mutableStateOf<String?>(null) }
 
     val houses = viewModel.housesList
-    val selectedHouse = houses.find { (houseNumber) -> houseNumber == selectedHouseNumber }
+    val selectedHouse = houses.find { it.houseNumber == selectedHouseNumber }
 
     if (selectedHouse != null) {
         BackHandler {

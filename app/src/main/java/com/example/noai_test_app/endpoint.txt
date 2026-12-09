@@ -4,42 +4,32 @@
 
 # รายการ API Endpoints
 
-เอกสารสรุปรายการ API Endpoints แบ่งตามหมวดหมู่ (Tags)
-
----
-
-## 1. bills (บิลค่าน้ำ)
-
-| Method | Endpoint | คำอธิบาย |
-| :--- | :--- | :--- |
-| `GET` | `/bills` | ดูรายการบิลค่าน้ำทั้งหมด |
-| `POST` | `/bills/generate` | สร้างบิลค่าน้ำจากเลขที่จด |
-| `POST` | `/bills/{id}/pay` | จ่ายบิลค่าน้ำ |
-
----
-
-## 2. customers (ผู้ใช้น้ำ)
-
-| Method | Endpoint | คำอธิบาย |
-| :--- | :--- | :--- |
-| `GET` | `/customers` | ดูรายชื่อผู้ใช้น้ำ (ค้นหาด้วยชื่อและแบ่งหน้าได้) |
-| `POST` | `/customers` | เพิ่มผู้ใช้น้ำ |
-| `GET` | `/customers/{id}` | ดูข้อมูลผู้ใช้น้ำ 1 คน |
-
----
-
-## 3. meters (มิเตอร์น้ำ)
-
-| Method | Endpoint | คำอธิบาย |
-| :--- | :--- | :--- |
-| `GET` | `/meters` | ดูรายการมิเตอร์น้ำทั้งหมด |
-| `POST` | `/meters` | เพิ่มมิเตอร์ให้ผู้ใช้น้ำ |
-
----
-
-## 4. readings (การจดหน่วยน้ำ)
-
-| Method | Endpoint | คำอธิบาย |
-| :--- | :--- | :--- |
-| `GET` | `/readings` | ดูประวัติการจดหน่วยน้ำทั้งหมด |
-| `POST` | `/readings` | บันทึกเลขที่จดได้จากมิเตอร์ |
+รายการ 8 หลัก API Endpoints (จัดหมวดหมู่ชัดเจนพร้อม Request / Response JSON Body):
+◦
+Customers:
+▪
+GET /customers (ดูรายชื่อผู้ใช้น้ำ)
+▪
+GET /customers/{id} (ดูข้อมูลผู้ใช้น้ำ 1 คน)
+▪
+POST /customers (เพิ่มผู้ใช้น้ำใหม่)
+◦
+Meters:
+▪
+GET /meters/customer/{customerId} (ดูมิเตอร์ของผู้ใช้น้ำคนนั้น)
+▪
+POST /meters (เพิ่มและผูกมิเตอร์ใหม่)
+◦
+Readings:
+▪
+GET /readings/meter/{meterId}/latest (สำคัญ: สำหรับดึงเลขมิเตอร์เดือนก่อน prev_reading)
+▪
+POST /readings (บันทึกผลการจดหน่วยน้ำ)
+◦
+Bills:
+▪
+GET /bills/customer/{customerId} (ดูบิลค่าน้ำตามรหัสผู้ใช้น้ำ)
+▪
+POST /bills/generate (สร้างบิลค่าน้ำ)
+▪
+POST /bills/{id}/pay (บันทึกชำระเงินค่าน้ำ)

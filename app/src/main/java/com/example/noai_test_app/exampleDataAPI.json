@@ -1,0 +1,29 @@
+{
+  "id": 1,
+  "full_name": "สมชาย ใจดี",
+  "phone": "081-234-5678",
+  "address": "123 หมู่ 4 ต.บึงกาฬ",
+  "meters": [
+    {
+      "id": 10,
+      "meter_serial": "WM-001",
+      "location": "หน้าบ้าน",
+      "readings": [
+        {
+          "id": 101,
+          "billing_month": "2026-11",
+          "prev_reading": 100,
+          "curr_reading": 115,
+          "units_used": 15,
+          "bill": {
+            "id": 501,
+            "amount": 150.00,
+            "status": "unpaid",
+            "due_date": "2026-12-15T00:00:00Z",
+            "paid_date": null
+          }
+        }
+      ]
+    }
+  ]
+}

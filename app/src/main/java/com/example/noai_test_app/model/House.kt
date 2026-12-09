@@ -8,5 +8,6 @@ data class House(
     var currentMonthReading: Int? = null, // เลขมิเตอร์เดือนนี้
     var calculatedBill: Int? = null,      // ยอดค่าน้ำที่คำนวณได้ (บาท)
     var note: String? = null,             // หมายเหตุ (กรณีอ่านไม่ได้)
-    var isSynced: Boolean = false        // สถานะการส่งข้อมูลขึ้นเซิร์ฟเวอร์
+    var isSynced: Boolean = false,        // สถานะการส่งข้อมูลขึ้นเซิร์ฟเวอร์
+    var meterId: String? = null           // รหัสมิเตอร์จริงจาก /meters/customer/{customerId}
 )

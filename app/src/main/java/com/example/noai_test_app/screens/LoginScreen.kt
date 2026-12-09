@@ -57,7 +57,7 @@ fun LoginScreen(
     modifier: Modifier = Modifier,
 ) {
     // ถ้ากำหนดเป็น false จะข้ามหน้า Login และเข้าสู่ระบบทันที
-    val showLoginScreen = false
+    val showLoginScreen = true
 
     if (!showLoginScreen) {
         LaunchedEffect(Unit) {
@@ -137,7 +137,7 @@ fun LoginScreen(
                     errorMessage = null
                 },
                 label = { Text("ชื่อผู้ใช้ (Username)") },
-                placeholder = { Text("กรอกชื่อผู้ใช้ เช่น user123") },
+                placeholder = { Text("กรอกชื่อผู้ใช้ เช่น admin") },
                 singleLine = true,
                 enabled = !isLoading,
                 isError = errorMessage != null,
@@ -221,6 +221,9 @@ fun LoginScreen(
         // Login Button
         Button(
             onClick = {
+                val mockUsername = "admin"
+                val mockPassword = "123456"
+
                 when {
                     username.isEmpty() || password.isEmpty() -> {
                         triggerError("⚠️ กรุณากรอกชื่อผู้ใช้และรหัสผ่านให้ครบถ้วน")
@@ -230,6 +233,9 @@ fun LoginScreen(
                     }
                     username.contains(" ") || password.contains(" ") -> {
                         triggerError("⚠️ ชื่อผู้ใช้และรหัสผ่านต้องไม่มีช่องว่าง (Space)")
+                    }
+                    username != mockUsername || password != mockPassword -> {
+                        triggerError("⚠️ ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง (ลองใช้ admin / 123456)")
                     }
                     else -> {
                         errorMessage = null

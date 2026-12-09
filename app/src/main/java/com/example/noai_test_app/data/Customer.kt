@@ -30,6 +30,41 @@ data class ReadingData(
     val unitsUsed: Int? = null
 )
 
+fun parseMeterIdJson(jsonElement: JsonElement): String? {
+    return try {
+        val obj = if (jsonElement.isJsonObject && jsonElement.asJsonObject.has("data")) {
+            val dataVal = jsonElement.asJsonObject.get("data")
+            if (dataVal.isJsonObject) {
+                dataVal.asJsonObject
+            } else if (dataVal.isJsonArray && dataVal.asJsonArray.size() > 0) {
+                dataVal.asJsonArray.get(0).asJsonObject
+            } else {
+                null
+            }
+        } else if (jsonElement.isJsonObject) {
+            jsonElement.asJsonObject
+        } else if (jsonElement.isJsonArray && jsonElement.asJsonArray.size() > 0) {
+            jsonElement.asJsonArray.get(0).asJsonObject
+        } else {
+            null
+        }
+
+        obj?.let {
+            if (it.has("id") && !it.get("id").isJsonNull) {
+                it.get("id").asString
+            } else if (it.has("meter_id") && !it.get("meter_id").isJsonNull) {
+                it.get("meter_id").asString
+            } else if (it.has("meter_no") && !it.get("meter_no").isJsonNull) {
+                it.get("meter_no").asString
+            } else {
+                null
+            }
+        }
+    } catch (_: Exception) {
+        null
+    }
+}
+
 fun parseLatestReadingDetails(jsonElement: JsonElement): ReadingData? {
     return try {
         val obj = if (jsonElement.isJsonObject && jsonElement.asJsonObject.has("data")) {
@@ -73,6 +108,30 @@ data class CustomerSingleResponse(
     @SerializedName("status") val status: String? = null
 )
 
+data class BillDto(
+    @SerializedName("id") val id: Int? = null,
+    @SerializedName("amount") val amount: Double? = null,
+    @SerializedName("status") val status: String? = null,
+    @SerializedName("due_date") val dueDate: String? = null,
+    @SerializedName("paid_date") val paidDate: String? = null
+)
+
+data class ReadingDto(
+    @SerializedName("id") val id: Int? = null,
+    @SerializedName("billing_month") val billingMonth: String? = null,
+    @SerializedName("prev_reading") val prevReading: Int? = null,
+    @SerializedName("curr_reading") val currReading: Int? = null,
+    @SerializedName("units_used") val unitsUsed: Int? = null,
+    @SerializedName("bill") val bill: BillDto? = null
+)
+
+data class MeterDto(
+    @SerializedName("id") val id: Int? = null,
+    @SerializedName("meter_serial") val meterSerial: String? = null,
+    @SerializedName("location") val location: String? = null,
+    @SerializedName("readings") val readings: List<ReadingDto>? = emptyList()
+)
+
 data class Customer(
     @SerializedName("id") val id: String? = null,
     @SerializedName("tenant_id") val tenantId: String? = null,
@@ -89,11 +148,27 @@ data class Customer(
     @SerializedName("last_reading") val lastReading: Int? = null,
     @SerializedName("previous_reading") val previousReading: Int? = null,
     @SerializedName("customer_type") val customerType: String? = "individual",
-    @SerializedName("status") val status: String? = "active"
+    @SerializedName("status") val status: String? = "active",
+    @SerializedName("meters") val meters: List<MeterDto>? = emptyList()
 ) {
+    fun getPrimaryMeterId(): String? {
+        val meterIntId = meters?.firstOrNull()?.id
+        return meterIntId?.toString() ?: meters?.firstOrNull()?.meterSerial
+    }
+
     fun getEffectiveLastReading(): Int {
-        val candidates = listOfNotNull(prevReading, lastMonthReading, lastReading, previousReading, monthlyUsage)
+        val nestedPrev = meters?.firstOrNull()?.readings?.firstOrNull()?.prevReading
+        val candidates = listOfNotNull(nestedPrev, prevReading, lastMonthReading, lastReading, previousReading, monthlyUsage)
         return candidates.firstOrNull() ?: 0
+    }
+
+    fun getEffectiveCurrReading(): Int? {
+        return meters?.firstOrNull()?.readings?.firstOrNull()?.currReading
+    }
+
+    fun getEffectiveBillAmount(): Int? {
+        val billAmt = meters?.firstOrNull()?.readings?.firstOrNull()?.bill?.amount
+        return billAmt?.toInt()
     }
 }
 
