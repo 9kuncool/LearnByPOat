@@ -17,6 +17,12 @@ interface ApiService {
     @POST("api/auth/login")
     suspend fun loginApi(@Body request: LoginRequest): LoginResponse
 
+    @POST("auth/refresh")
+    suspend fun refreshToken(@Body request: RefreshTokenRequest): RefreshTokenResponse
+
+    @POST("api/auth/refresh")
+    suspend fun refreshApiToken(@Body request: RefreshTokenRequest): RefreshTokenResponse
+
     // === 1. Customers (ผู้ใช้น้ำ) ===
     @GET("customers")
     suspend fun getCustomersRaw(

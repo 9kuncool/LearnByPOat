@@ -200,8 +200,20 @@ data class LoginRequest(
 data class LoginResponse(
     @SerializedName("token") val token: String? = null,
     @SerializedName("access_token") val accessToken: String? = null,
+    @SerializedName("refresh_token") val refreshToken: String? = null,
     @SerializedName("message") val message: String? = null,
     @SerializedName("user") val user: UserDto? = null
+)
+
+data class RefreshTokenRequest(
+    @SerializedName("refresh_token") val refreshToken: String
+)
+
+data class RefreshTokenResponse(
+    @SerializedName("token") val token: String? = null,
+    @SerializedName("access_token") val accessToken: String? = null,
+    @SerializedName("refresh_token") val refreshToken: String? = null,
+    @SerializedName("message") val message: String? = null
 )
 
 data class UserDto(

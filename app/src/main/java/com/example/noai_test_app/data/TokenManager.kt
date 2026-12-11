@@ -72,6 +72,12 @@ class TokenManager(private val context: Context) {
         return preferences?.get(REFRESH_TOKEN_KEY)
     }
 
+    // ดึงเวลาที่บันทึก Token แบบ Synchronous
+    suspend fun getTokenSavedAtSync(): Long? {
+        val preferences = context.dataStore.data.firstOrNull()
+        return preferences?.get(TOKEN_SAVED_AT_KEY)
+    }
+
     // ลบข้อมูล Token ทั้งหมด (Logout)
     suspend fun clearTokens() {
         context.dataStore.edit { preferences ->

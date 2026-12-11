@@ -243,7 +243,10 @@ fun SyncScreen(viewModel: HouseViewModel) {
                                     emptySet()
                                 }
                             },
-                            colors = CheckboxDefaults.colors(checkedColor = Color.Blue)
+                            colors = CheckboxDefaults.colors(
+                                checkedColor = Color.Blue,
+                                checkmarkColor = Color.White
+                            )
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
@@ -317,7 +320,10 @@ fun SyncScreen(viewModel: HouseViewModel) {
                                             selectedHouseNumbers - house.houseNumber
                                         }
                                     },
-                                    colors = CheckboxDefaults.colors(checkedColor = Color.Blue)
+                                    colors = CheckboxDefaults.colors(
+                                        checkedColor = Color.Blue,
+                                        checkmarkColor = Color.White
+                                    )
                                 )
 
                                 Row(

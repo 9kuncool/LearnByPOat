@@ -328,7 +328,7 @@ fun LoginScreen(
                                 if (!token.isNullOrBlank()) {
                                     tokenManager.saveTokens(
                                         accessToken = token,
-                                        refreshToken = null,
+                                        refreshToken = response.refreshToken,
                                         userId = response.user?.id,
                                         username = response.user?.username ?: inputUsername
                                     )

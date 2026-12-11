@@ -105,13 +105,62 @@ fun MainAppScreen(modifier: Modifier = Modifier) {
     val tokenState by tokenManager.accessToken.collectAsState(initial = null)
     val coroutineScope = rememberCoroutineScope()
 
-    // ตั้งค่า Callback เมื่อ Session หมดอายุ (HTTP 401) ให้ Auto Logout ทันที
+    var showSessionExpiredDialog by remember { mutableStateOf(false) }
+
+    // ตั้งค่า Callback เมื่อ Session หมดอายุ (HTTP 401) ให้แสดง Pop-up แจ้งเตือน
     androidx.compose.runtime.LaunchedEffect(Unit) {
         RetrofitClient.setOnSessionExpiredListener {
-            coroutineScope.launch {
-                tokenManager.clearTokens()
-            }
+            showSessionExpiredDialog = true
         }
+    }
+
+    // Pop-up แจ้งเตือนเมื่อ Session หมดอายุ (HTTP 401)
+    if (showSessionExpiredDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = {
+                showSessionExpiredDialog = false
+                coroutineScope.launch {
+                    tokenManager.clearTokens()
+                }
+            },
+            title = {
+                Text(
+                    text = "⚠️ หมดเวลาการใช้งาน",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                    color = Color(0xFFB71C1C)
+                )
+            },
+            text = {
+                Text(
+                    text = "เซสชันของคุณหมดอายุแล้ว (HTTP 401) กรุณาเข้าสู่ระบบใหม่อีกครั้งเพื่อใช้งานต่อ",
+                    fontSize = 15.sp,
+                    color = Color.Black
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.Button(
+                    onClick = {
+                        showSessionExpiredDialog = false
+                        coroutineScope.launch {
+                            tokenManager.clearTokens()
+                        }
+                    },
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFD32F2F)
+                    ),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text(
+                        text = "เข้าสู่ระบบใหม่",
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                }
+            },
+            shape = RoundedCornerShape(16.dp),
+            containerColor = Color.White
+        )
     }
 
     val isLoggedIn = !tokenState.isNullOrBlank()

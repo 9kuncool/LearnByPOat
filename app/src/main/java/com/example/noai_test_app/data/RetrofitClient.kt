@@ -4,6 +4,7 @@ import android.os.Build
 import android.content.Context
 import android.util.Log
 import kotlinx.coroutines.runBlocking
+import okhttp3.Authenticator
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
@@ -49,12 +50,14 @@ object RetrofitClient {
         }
 
     private var tokenProvider: (suspend () -> String?)? = null
+    private var tokenManagerProvider: TokenManager? = null
     private var onSessionExpiredListener: (() -> Unit)? = null
 
     /**
      * กำหนด TokenManager เพื่อดึง Token ไปแนบใน Auth Header
      */
     fun init(tokenManager: TokenManager) {
+        this.tokenManagerProvider = tokenManager
         this.tokenProvider = { tokenManager.getAccessTokenSync() }
     }
 
@@ -63,6 +66,7 @@ object RetrofitClient {
      */
     fun init(context: Context) {
         val tm = TokenManager(context.applicationContext)
+        this.tokenManagerProvider = tm
         this.tokenProvider = { tm.getAccessTokenSync() }
     }
 
@@ -80,28 +84,198 @@ object RetrofitClient {
         this.tokenProvider = provider
     }
 
-    // Interceptor สำหรับแนบ Header Authorization: Bearer <token>
+    /**
+     * ตรวจสอบว่า Access Token หมดอายุหรือใกล้หมดอายุ (เหลือน้อยกว่า 5 นาที) หรือไม่
+     */
+    fun isTokenNearExpiration(token: String, savedAt: Long? = null, thresholdSeconds: Long = 300): Boolean {
+        if (token.isBlank() || token.startsWith("mock_")) return false
+
+        // 1. ลองถอดรหัส JWT Payload เพื่ออ่านค่า exp claim
+        try {
+            val parts = token.split(".")
+            if (parts.size >= 2) {
+                val payloadJson = String(
+                    android.util.Base64.decode(
+                        parts[1],
+                        android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING
+                    ),
+                    Charsets.UTF_8
+                )
+                val jsonObj = org.json.JSONObject(payloadJson)
+                if (jsonObj.has("exp")) {
+                    val expSeconds = jsonObj.getLong("exp")
+                    val currentSeconds = System.currentTimeMillis() / 1000
+                    val remainingSeconds = expSeconds - currentSeconds
+                    if (remainingSeconds <= thresholdSeconds) {
+                        Log.d("WaterMeterApp_API", "⏰ [JWT EXP CHECK] Token เหลือเวลาใช้งาน $remainingSeconds วินาที (น้อยกว่า $thresholdSeconds วินาที) -> ถือว่าใกล้หมดอายุ")
+                        return true
+                    }
+                    return false
+                }
+            }
+        } catch (_: Exception) { }
+
+        // 2. หากไม่สามารถแกะ JWT ได้ ให้คำนวณจากเวลาที่บันทึก (ถ้าเกิน 15 นาทีถือว่าใกล้หมดอายุ)
+        if (savedAt != null && savedAt > 0) {
+            val elapsedMillis = System.currentTimeMillis() - savedAt
+            val fifteenMinutesMillis = 15 * 60 * 1000L
+            if (elapsedMillis >= fifteenMinutesMillis) {
+                Log.d("WaterMeterApp_API", "⏰ [SAVED AT CHECK] บันทึก Token มาแล้ว ${elapsedMillis / 1000} วินาที -> ถือว่าใกล้หมดอายุ")
+                return true
+            }
+        }
+
+        return false
+    }
+
+    /**
+     * ยิง POST /auth/refresh เพื่อขอ Access Token ใหม่ล่วงหน้า
+     */
+    private fun performPreemptiveRefresh(): String? {
+        val currentRefreshToken = tokenManagerProvider?.let { tm ->
+            runBlocking { tm.getRefreshTokenSync() }
+        }
+
+        if (currentRefreshToken.isNullOrBlank() || currentRefreshToken.startsWith("mock_")) {
+            return null
+        }
+
+        val refreshResult = runBlocking {
+            try {
+                val req = RefreshTokenRequest(currentRefreshToken)
+                try {
+                    apiService.refreshToken(req)
+                } catch (_: Exception) {
+                    apiService.refreshApiToken(req)
+                }
+            } catch (e: Exception) {
+                Log.e("WaterMeterApp_API", "❌ [PREEMPTIVE REFRESH ERROR] ${e.localizedMessage}")
+                null
+            }
+        }
+
+        val newAccessToken = refreshResult?.token ?: refreshResult?.accessToken
+        if (!newAccessToken.isNullOrBlank()) {
+            val updatedRefreshToken = refreshResult?.refreshToken ?: currentRefreshToken
+            runBlocking {
+                tokenManagerProvider?.saveTokens(
+                    accessToken = newAccessToken,
+                    refreshToken = updatedRefreshToken
+                )
+            }
+            return newAccessToken
+        }
+        return null
+    }
+
+    // Interceptor สำหรับแนบ Header Authorization: Bearer <token> (พร้อม Preemptive Refresh)
     private val authInterceptor = Interceptor { chain ->
         val originalRequest = chain.request()
         val requestBuilder = originalRequest.newBuilder()
 
-        val token = tokenProvider?.let { provider ->
+        var token = tokenProvider?.let { provider ->
             runBlocking { provider() }
         }
 
         val path = originalRequest.url().encodedPath()
-        val isLoginEndpoint = path.endsWith("auth/login") || path.endsWith("login")
+        val isLoginOrRefreshEndpoint = path.contains("auth/login") || path.contains("login") || path.contains("auth/refresh") || path.contains("refresh")
 
-        if (!token.isNullOrBlank() && !isLoginEndpoint) {
-            if (token.startsWith("mock_")) {
-                Log.d("WaterMeterApp_API", "🧪 [MOCK MODE] กำลังใช้ Mock Token สำหรับทดสอบ (ไม่แนบ Header ไปเซิร์ฟเวอร์จริง)")
-            } else {
-                requestBuilder.header("Authorization", "Bearer $token")
-                Log.d("WaterMeterApp_API", "🔑 [AUTH HEADER] แนบ Bearer Token เรียบร้อยแล้ว")
+        if (!token.isNullOrBlank() && !isLoginOrRefreshEndpoint && !token.startsWith("mock_")) {
+            val savedAt = tokenManagerProvider?.let { tm ->
+                runBlocking { tm.getTokenSavedAtSync() }
             }
+
+            // ตรวจเช็กหาก Token ใกล้หมดอายุ ให้ยิง POST /auth/refresh ล่วงหน้าก่อนส่ง Request
+            if (isTokenNearExpiration(token, savedAt)) {
+                Log.d("WaterMeterApp_API", "⏳ [PREEMPTIVE REFRESH] Access Token ใกล้หมดอายุ -> กำลังส่ง POST /auth/refresh ขอ Token ใหม่ล่วงหน้า...")
+                val newAccessToken = performPreemptiveRefresh()
+                if (!newAccessToken.isNullOrBlank()) {
+                    token = newAccessToken
+                    Log.d("WaterMeterApp_API", "✅ [PREEMPTIVE REFRESH SUCCESS] อัปเดต Access Token ใหม่สำเร็จล่วงหน้า!")
+                } else {
+                    Log.e("WaterMeterApp_API", "⚠️ [PREEMPTIVE REFRESH FAILED] ไม่สามารถขอ Token ใหม่ล่วงหน้าได้ -> ส่ง Token เดิมลองยิงดู")
+                }
+            }
+
+            requestBuilder.header("Authorization", "Bearer $token")
+            Log.d("WaterMeterApp_API", "🔑 [AUTH HEADER] แนบ Bearer Token เรียบร้อยแล้ว")
+        } else if (!token.isNullOrBlank() && token.startsWith("mock_")) {
+            Log.d("WaterMeterApp_API", "🧪 [MOCK MODE] กำลังใช้ Mock Token สำหรับทดสอบ (ไม่แนบ Header ไปเซิร์ฟเวอร์จริง)")
         }
 
         chain.proceed(requestBuilder.build())
+    }
+
+    // Authenticator ดักจับ HTTP 401 เพื่อยิง POST /auth/refresh อัตโนมัติเป็นแนวป้องกันสุดท้าย
+    private val tokenAuthenticator = Authenticator { _, response ->
+        val path = response.request().url().encodedPath()
+        if (path.contains("auth/login") || path.contains("login") || path.contains("auth/refresh") || path.contains("refresh")) {
+            Log.e("WaterMeterApp_API", "🚨 [AUTH EXPIRED] เกิด 401 ใน Endpoint ยืนยันตัวตน -> บังคับ Session Expired")
+            onSessionExpiredListener?.invoke()
+            return@Authenticator null
+        }
+
+        if (responseCount(response) >= 2) {
+            Log.e("WaterMeterApp_API", "🚨 [REFRESH FAILED] ยิง Refresh Token ซ้ำแล้วแต่ยังได้ 401 -> บังคับ Session Expired")
+            onSessionExpiredListener?.invoke()
+            return@Authenticator null
+        }
+
+        Log.d("WaterMeterApp_API", "🔄 [HTTP 401 FALLBACK] พบบอก Access Token หมดอายุ -> กำลังยิง POST /auth/refresh เพื่อขอ Token ใหม่...")
+
+        val currentRefreshToken = tokenManagerProvider?.let { tm ->
+            runBlocking { tm.getRefreshTokenSync() }
+        }
+
+        if (currentRefreshToken.isNullOrBlank() || currentRefreshToken.startsWith("mock_")) {
+            Log.e("WaterMeterApp_API", "🚨 [REFRESH FAILED] ไม่พบ Refresh Token หรือเป็น Mock Token -> บังคับ Session Expired")
+            onSessionExpiredListener?.invoke()
+            return@Authenticator null
+        }
+
+        val refreshResult = runBlocking {
+            try {
+                val req = RefreshTokenRequest(currentRefreshToken)
+                try {
+                    apiService.refreshToken(req)
+                } catch (_: Exception) {
+                    apiService.refreshApiToken(req)
+                }
+            } catch (e: Exception) {
+                Log.e("WaterMeterApp_API", "❌ [REFRESH API ERROR] ยิง /auth/refresh ล้มเหลว: ${e.localizedMessage}")
+                null
+            }
+        }
+
+        val newAccessToken = refreshResult?.token ?: refreshResult?.accessToken
+        if (!newAccessToken.isNullOrBlank()) {
+            val updatedRefreshToken = refreshResult?.refreshToken ?: currentRefreshToken
+            Log.d("WaterMeterApp_API", "✅ [REFRESH SUCCESS] ได้รับ Access Token ใหม่เรียบร้อยแล้ว -> ทำการ Retry คำขอเดิมให้อัตโนมัติ")
+            runBlocking {
+                tokenManagerProvider?.saveTokens(
+                    accessToken = newAccessToken,
+                    refreshToken = updatedRefreshToken
+                )
+            }
+
+            return@Authenticator response.request().newBuilder()
+                .header("Authorization", "Bearer $newAccessToken")
+                .build()
+        } else {
+            Log.e("WaterMeterApp_API", "🚨 [REFRESH REJECTED] Refresh Token ไม่ถูกต้องหรือหมดอายุแล้ว -> บังคับ Session Expired")
+            onSessionExpiredListener?.invoke()
+            return@Authenticator null
+        }
+    }
+
+    private fun responseCount(response: Response): Int {
+        var result = 1
+        var currentResponse = response.priorResponse()
+        while (currentResponse != null) {
+            result++
+            currentResponse = currentResponse.priorResponse()
+        }
+        return result
     }
 
     private val customLoggingInterceptor = Interceptor { chain ->
@@ -129,8 +303,7 @@ object RetrofitClient {
 
         Log.d("WaterMeterApp_API", "📥 [RESPONSE] HTTP Status Code: ${response.code()} (${request.url()})")
         if (response.code() == 401) {
-            Log.e("WaterMeterApp_API", "🚨 [AUTH EXPIRED] HTTP 401 Unauthorized -> Session หมดอายุ กำลัง Auto Logout...")
-            onSessionExpiredListener?.invoke()
+            Log.e("WaterMeterApp_API", "🚨 [HTTP 401] Access Token หมดอายุ -> OkHttp Authenticator จะส่ง /auth/refresh เบื้องหลัง")
         } else if (!response.isSuccessful) {
             val errorBodyPeek = try { response.peekBody(1024 * 1024).string() } catch (_: Exception) { "" }
             Log.e("WaterMeterApp_API", "⚠️ [SERVER ERROR] Status Code: ${response.code()} | Message: ${response.message()} | Detail: $errorBodyPeek")
@@ -144,6 +317,7 @@ object RetrofitClient {
     private val okHttpClient = OkHttpClient.Builder()
         .addInterceptor(authInterceptor)
         .addInterceptor(customLoggingInterceptor)
+        .authenticator(tokenAuthenticator)
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(10, TimeUnit.SECONDS)
         .writeTimeout(10, TimeUnit.SECONDS)
