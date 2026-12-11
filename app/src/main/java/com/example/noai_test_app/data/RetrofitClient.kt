@@ -89,7 +89,10 @@ object RetrofitClient {
             runBlocking { provider() }
         }
 
-        if (!token.isNullOrBlank()) {
+        val path = originalRequest.url().encodedPath()
+        val isLoginEndpoint = path.endsWith("auth/login") || path.endsWith("login")
+
+        if (!token.isNullOrBlank() && !isLoginEndpoint) {
             if (token.startsWith("mock_")) {
                 Log.d("WaterMeterApp_API", "🧪 [MOCK MODE] กำลังใช้ Mock Token สำหรับทดสอบ (ไม่แนบ Header ไปเซิร์ฟเวอร์จริง)")
             } else {

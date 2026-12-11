@@ -321,13 +321,15 @@ fun SyncScreen(viewModel: HouseViewModel) {
                                 )
 
                                 Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(end = 8.dp),
+                                    modifier = Modifier.weight(1f),
                                     horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                    verticalAlignment = Alignment.Top
                                 ) {
-                                    Column {
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(end = 8.dp)
+                                    ) {
                                         Text(
                                             text = "บ้านเลขที่: ${house.houseNumber}",
                                             fontWeight = FontWeight.Bold,
