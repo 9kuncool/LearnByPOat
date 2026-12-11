@@ -45,6 +45,19 @@ class HouseViewModel(application: Application) : AndroidViewModel(application) {
     var lastSyncSuccessMessage by mutableStateOf("อัปเดตข้อมูลล่าสุดแล้ว")
         private set
 
+    private val prefs = application.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE)
+
+    var lastSyncTimeFormatted by mutableStateOf<String?>(
+        prefs.getString("last_sync_time", null)
+    )
+        private set
+
+    fun updateLastSyncTime() {
+        val formatted = java.text.SimpleDateFormat("dd/MM/yyyy HH:mm:ss", java.util.Locale.forLanguageTag("th-TH")).format(java.util.Date())
+        lastSyncTimeFormatted = formatted
+        prefs.edit().putString("last_sync_time", formatted).apply()
+    }
+
     fun dismissUpdateSuccessDialog() {
         showUpdateSuccessDialog = false
     }
@@ -52,6 +65,7 @@ class HouseViewModel(application: Application) : AndroidViewModel(application) {
     fun triggerUpdateSuccessDialog(title: String = "✅ ซิงค์ข้อมูลสำเร็จ", message: String = "อัปเดตข้อมูลล่าสุดแล้ว") {
         lastSyncSuccessTitle = title
         lastSyncSuccessMessage = message
+        updateLastSyncTime()
         showUpdateSuccessDialog = true
     }
 
@@ -162,6 +176,7 @@ class HouseViewModel(application: Application) : AndroidViewModel(application) {
                     }
                     withContext(Dispatchers.Main) {
                         apiError = null
+                        updateLastSyncTime()
                         if (isManual) {
                             lastSyncSuccessTitle = "✅ ดึงข้อมูลสำเร็จ"
                             lastSyncSuccessMessage = "อัปเดตข้อมูลล่าสุดจากเซิร์ฟเวอร์เรียบร้อยแล้ว"
@@ -300,6 +315,7 @@ class HouseViewModel(application: Application) : AndroidViewModel(application) {
                     syncMessage = "✅ ส่งข้อมูลสำเร็จแล้ว ${syncedNumbers.size} รายการ (ขึ้น 'ส่งแล้ว')"
                     lastSyncSuccessTitle = "✅ ส่งข้อมูลสำเร็จ"
                     lastSyncSuccessMessage = "ส่งข้อมูลขึ้นเซิร์ฟเวอร์เรียบร้อยแล้ว (${syncedNumbers.size} รายการ)"
+                    updateLastSyncTime()
                     showUpdateSuccessDialog = true
                     isSyncing = false
                     android.util.Log.d("WaterMeterApp", "=== [Sync] จบกระบวนการส่งข้อมูลสำเร็จ ===")

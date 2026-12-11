@@ -207,8 +207,9 @@ fun MainAuthenticatedScreen(
                     )
                 },
                 text = {
+                    val syncTimeSuffix = viewModel.lastSyncTimeFormatted?.let { "\n(เวลา: $it)" } ?: ""
                     Text(
-                        text = viewModel.lastSyncSuccessMessage,
+                        text = "${viewModel.lastSyncSuccessMessage}$syncTimeSuffix",
                         fontSize = 15.sp,
                         color = Color.Black
                     )
@@ -376,12 +377,11 @@ fun HouseListScreenContent(
             shape = RoundedCornerShape(8.dp),
             colors = CardDefaults.cardColors(containerColor = Color(0xFFE3F2FD))
         ) {
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
                     text = "🌐 เชื่อมต่อ API: ${com.example.noai_test_app.data.RetrofitClient.BASE_URL}",
@@ -390,6 +390,16 @@ fun HouseListScreenContent(
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center
                 )
+                viewModel.lastSyncTimeFormatted?.let { syncTime ->
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "🕒 ซิงค์ข้อมูลล่าสุด: $syncTime",
+                        fontSize = 11.sp,
+                        color = Color(0xFF1565C0),
+                        fontWeight = FontWeight.Medium,
+                        textAlign = TextAlign.Center
+                    )
+                }
             }
         }
 

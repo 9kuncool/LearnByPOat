@@ -1,6 +1,8 @@
 # API Endpoints Documentation
 
-**Base URL:** `http://172.16.20.35:3001`  
+**Base URL (Real Device Primary):** `http://172.16.10.31:3001`
+**Base URL (Real Device Secondary):** `http://172.16.20.35:3001`
+**Base URL (Emulator):** `http://10.0.2.2:3001`
 
 # รายการ API Endpoints
 

@@ -73,8 +73,8 @@ class UserViewModel(application: Application) : AndroidViewModel(application) {
                 withContext(Dispatchers.Main) {
                     _usersList.clear()
                     _usersList.addAll(cachedEntities.map { it.toUser() })
-                    apiError = "⚠️ ไม่สามารถเชื่อมต่อ API (http://10.0.2.2:8000/api/customers) ได้: ${e.localizedMessage ?: "ข้อผิดพลาดในการเชื่อมต่อเครือข่าย"}"
-                    offlineMessage = "⚠️ ไม่สามารถเชื่อมต่อ API (http://10.0.2.2:8000/api/customers) - กำลังแสดงข้อมูลแคชล่าสุดในเครื่อง"
+                    apiError = "⚠️ ไม่สามารถเชื่อมต่อ API (${RetrofitClient.BASE_URL}) ได้: ${e.localizedMessage ?: "ข้อผิดพลาดในการเชื่อมต่อเครือข่าย"}"
+                    offlineMessage = "⚠️ ไม่สามารถเชื่อมต่อ API (${RetrofitClient.BASE_URL}) - กำลังแสดงข้อมูลแคชล่าสุดในเครื่อง"
                 }
             } finally {
                 withContext(Dispatchers.Main) {

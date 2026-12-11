@@ -1,5 +1,6 @@
 package com.example.noai_test_app.data
 
+import android.os.Build
 import android.content.Context
 import android.util.Log
 import kotlinx.coroutines.runBlocking
@@ -11,8 +12,41 @@ import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
 
 object RetrofitClient {
-    // BASE_URL สำหรับเชื่อมต่อเซิร์ฟเวอร์
-    const val BASE_URL = "http://172.16.20.35:3001/"
+    /**
+     * ฟังก์ชันตรวจสอบว่ารันบน Android Emulator หรือไม่
+     */
+    fun isEmulator(): Boolean {
+        return (Build.FINGERPRINT.startsWith("generic")
+                || Build.FINGERPRINT.startsWith("unknown")
+                || Build.MODEL.contains("google_sdk")
+                || Build.MODEL.contains("Emulator")
+                || Build.MODEL.contains("Android SDK built for x86")
+                || Build.MANUFACTURER.contains("Genymotion")
+                || (Build.BRAND.startsWith("generic") && Build.DEVICE.startsWith("generic"))
+                || "google_sdk" == Build.PRODUCT
+                || Build.HARDWARE.contains("goldfish")
+                || Build.HARDWARE.contains("ranchu"))
+    }
+
+    // ค่า URL หลักและสำรองสำหรับสภาพแวดล้อมต่างๆ
+    const val EMULATOR_BASE_URL = "http://10.0.2.2:3001/"
+    const val REAL_DEVICE_BASE_URL = "http://172.16.10.31:3001/"
+    const val REAL_DEVICE_SECONDARY_BASE_URL = "http://172.16.20.35:3001/"
+
+    // กำหนด Custom BASE_URL หากต้องการระบุ IP ด้วยตนเอง
+    var customBaseUrl: String? = null
+
+    // BASE_URL สำหรับเชื่อมต่อเซิร์ฟเวอร์ (สลับอัตโนมัติตามประเภทอุปกรณ์ หรือใช้ customBaseUrl หากมีการกำหนด)
+    val BASE_URL: String
+        get() = customBaseUrl ?: if (isEmulator()) {
+            EMULATOR_BASE_URL.also {
+                Log.d("WaterMeterApp_API", "📱 [DEVICE DETECT] ตรวจพบ Android Emulator -> ใช้ BASE_URL: $it")
+            }
+        } else {
+            REAL_DEVICE_BASE_URL.also {
+                Log.d("WaterMeterApp_API", "📱 [DEVICE DETECT] ตรวจพบ มือถือเครื่องจริง -> ใช้ BASE_URL: $it (สำรอง: $REAL_DEVICE_SECONDARY_BASE_URL)")
+            }
+        }
 
     private var tokenProvider: (suspend () -> String?)? = null
     private var onSessionExpiredListener: (() -> Unit)? = null

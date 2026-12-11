@@ -67,8 +67,9 @@ fun SyncScreen(viewModel: HouseViewModel) {
                 )
             },
             text = {
+                val syncTimeSuffix = viewModel.lastSyncTimeFormatted?.let { "\n(เวลา: $it)" } ?: ""
                 Text(
-                    text = viewModel.lastSyncSuccessMessage,
+                    text = "${viewModel.lastSyncSuccessMessage}$syncTimeSuffix",
                     fontSize = 15.sp,
                     color = Color.Black
                 )
@@ -146,6 +147,15 @@ fun SyncScreen(viewModel: HouseViewModel) {
                         color = Color.Blue,
                         fontWeight = FontWeight.Bold
                     )
+                    viewModel.lastSyncTimeFormatted?.let { syncTime ->
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "🕒 ซิงค์ข้อมูลล่าสุด: $syncTime",
+                            fontSize = 13.sp,
+                            color = Color.Gray,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
                 }
             }
 
