@@ -78,6 +78,14 @@ class TokenManager(private val context: Context) {
         return preferences?.get(TOKEN_SAVED_AT_KEY)
     }
 
+    // อัปเดตเวลาการใช้งานเพื่อต่อเวลา (Extend Session)
+    suspend fun updateTokenSavedAt() {
+        context.dataStore.edit { preferences ->
+            preferences[TOKEN_SAVED_AT_KEY] = System.currentTimeMillis()
+        }
+        Log.d("TokenManager", "⏱️ Session extended successfully!")
+    }
+
     // ลบข้อมูล Token ทั้งหมด (Logout)
     suspend fun clearTokens() {
         context.dataStore.edit { preferences ->

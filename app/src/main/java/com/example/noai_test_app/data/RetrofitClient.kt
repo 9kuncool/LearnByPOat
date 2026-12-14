@@ -85,6 +85,42 @@ object RetrofitClient {
     }
 
     /**
+     * ขอต่อเวลาการใช้งานบน Demand (เมื่อผู้ใช้กดปุ่มต่อเวลา)
+     */
+    suspend fun refreshTokensOnDemand(tokenManager: TokenManager): Boolean {
+        val currentRefreshToken = tokenManager.getRefreshTokenSync()
+        if (!currentRefreshToken.isNullOrBlank() && !currentRefreshToken.startsWith("mock_")) {
+            val refreshResult = try {
+                val req = RefreshTokenRequest(currentRefreshToken)
+                try {
+                    apiService.refreshToken(req)
+                } catch (_: Exception) {
+                    apiService.refreshApiToken(req)
+                }
+            } catch (e: Exception) {
+                Log.e("WaterMeterApp_API", "❌ [ON DEMAND REFRESH ERROR] ${e.localizedMessage}")
+                null
+            }
+
+            val newAccessToken = refreshResult?.token ?: refreshResult?.accessToken
+            if (!newAccessToken.isNullOrBlank()) {
+                val updatedRefreshToken = refreshResult?.refreshToken ?: currentRefreshToken
+                tokenManager.saveTokens(
+                    accessToken = newAccessToken,
+                    refreshToken = updatedRefreshToken
+                )
+                Log.d("WaterMeterApp_API", "⏱️ [ON DEMAND REFRESH SUCCESS] ต่อเวลาสำเร็จผ่าน API!")
+                return true
+            }
+        }
+
+        // หากไม่มี Refresh Token หรือเป็น Mock Token ให้รีเซ็ตเวลาในเครื่องแทน
+        tokenManager.updateTokenSavedAt()
+        Log.d("WaterMeterApp_API", "⏱️ [ON DEMAND REFRESH] รีเซ็ตเวลานับถอยหลังในเครื่องสำเร็จ!")
+        return true
+    }
+
+    /**
      * ตรวจสอบว่า Access Token หมดอายุหรือใกล้หมดอายุ (เหลือน้อยกว่า 5 นาที) หรือไม่
      */
     fun isTokenNearExpiration(token: String, savedAt: Long? = null, thresholdSeconds: Long = 300): Boolean {
