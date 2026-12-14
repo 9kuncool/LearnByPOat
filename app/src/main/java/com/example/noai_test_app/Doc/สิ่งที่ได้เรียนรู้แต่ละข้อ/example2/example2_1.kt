@@ -21,7 +21,11 @@ fun calcBill(lastMonth: Int, thisMonth: Int): Int {
 }
 
 fun main() {
-    val result = calcBill(100,115)
+    val result =
+        _root_ide_package_.com.example.noai_test_app.`สิ่งที่ได้เรียนรู้แต่ละเขียน`.example2.calcBill(
+            100,
+            115
+        )
 
     if (result == -1) {
         println("ผิด") // ถ้าเท่ากับ -1 ให้แสดงคำว่า ผิด

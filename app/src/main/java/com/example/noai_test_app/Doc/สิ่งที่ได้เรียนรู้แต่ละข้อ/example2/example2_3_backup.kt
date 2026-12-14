@@ -1,3 +1,5 @@
+import House
+
 // 1. สร้าง data class สำหรับเก็บข้อมูลบ้าน
 data class House(
     val houseNumber: String, // บ้านเลขที่
