@@ -216,7 +216,7 @@ fun LoginScreen(
                     errorMessage = null
                 },
                 label = { Text("ชื่อผู้ใช้ (Username)") },
-                placeholder = { Text("กรอกชื่อผู้ใช้ เช่น admin") },
+                placeholder = { Text("กรอกชื่อผู้ใช้") },
                 singleLine = true,
                 enabled = !isLoading,
                 isError = errorMessage != null,
@@ -244,7 +244,7 @@ fun LoginScreen(
                     errorMessage = null
                 },
                 label = { Text("รหัสผ่าน (Password)") },
-                placeholder = { Text("กรอกรหัสผ่าน เช่น 123456") },
+                placeholder = { Text("กรอกรหัสผ่าน") },
                 singleLine = true,
                 enabled = !isLoading,
                 isError = errorMessage != null,
@@ -316,7 +316,7 @@ fun LoginScreen(
                             val request = LoginRequest(username = inputUsername, password = inputPassword)
                             var isLoginSuccess = false
 
-                            // 1. พยายามยิง API จริง
+                            // ยิง API เข้าสู่ระบบ
                             try {
                                 val response = try {
                                     RetrofitClient.apiService.login(request)
@@ -339,26 +339,11 @@ fun LoginScreen(
                                 Log.d("LoginScreen", "⚠️ Server API Login Failed or Offline: ${e.localizedMessage}")
                             }
 
-                            // 2. หาก API ไม่สำเร็จ ให้ตรวจสอบ Mock Credentials (admin / 123456)
-                            if (!isLoginSuccess) {
-                                if (inputUsername == "admin" && inputPassword == "123456") {
-                                    val mockToken = "mock_bearer_token_admin_123456"
-                                    tokenManager.saveTokens(
-                                        accessToken = mockToken,
-                                        refreshToken = "mock_refresh_token_admin",
-                                        userId = "mock_admin_1",
-                                        username = "admin"
-                                    )
-                                    isLoginSuccess = true
-                                    Log.d("LoginScreen", "✅ Mock Login Success! Token: $mockToken")
-                                }
-                            }
-
                             isLoading = false
                             if (isLoginSuccess) {
                                 onLoginSuccess()
                             } else {
-                                triggerError("⚠️ ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง (หรือลองใช้ admin / 123456)")
+                                triggerError("⚠️ ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง หรือไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้")
                             }
                         }
                     }

@@ -22,6 +22,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "NoAI_test_App"
+rootProject.name = "SMR_meter"
 include(":app")
  
