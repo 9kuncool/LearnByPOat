@@ -27,7 +27,7 @@ POST /meters (เพิ่มและผูกมิเตอร์ใหม่
 ◦
 Readings:
 ▪
-GET /readings/meter/{meterId}/latest (สำคัญ: สำหรับดึงเลขมิเตอร์เดือนก่อน prev_reading)
+GET /readings/meters/{meterId}/latest (สำคัญ: สำหรับดึงเลขมิเตอร์เดือนก่อน prev_reading)
 ▪
 POST /readings (บันทึกผลการจดหน่วยน้ำ)
 ◦
@@ -38,3 +38,6 @@ GET /bills/customer/{customerId} (ดูบิลค่าน้ำตามร�
 POST /bills/generate (สร้างบิลค่าน้ำ)
 ▪
 POST /bills/{id}/pay (บันทึกชำระเงินค่าน้ำ)
+
+การบ้านเพิ่ม
+แยกข้อมูล อบต แต่ละเจ้าหน้าที่ ตอนนี้เห็นข้อมูลเหมือนกันทุกคน
