@@ -30,7 +30,7 @@ object RetrofitClient {
     }
 
     // ค่า URL หลักและสำรองสำหรับสภาพแวดล้อมต่างๆ
-    const val EMULATOR_BASE_URL = "http://10.0.2.2:3001/"
+    const val EMULATOR_BASE_URL = "http://172.16.10.32:3001/"
     const val REAL_DEVICE_BASE_URL = "http://172.16.10.32:3001/"
     const val REAL_DEVICE_SECONDARY_BASE_URL = "http://172.16.20.35:3001/"
 
@@ -338,13 +338,13 @@ object RetrofitClient {
         }
 
         Log.d("WaterMeterApp_API", "📥 [RESPONSE] HTTP Status Code: ${response.code()} (${request.url()})")
+        val responseBodyPeek = try { response.peekBody(1024 * 1024).string() } catch (_: Exception) { "" }
         if (response.code() == 401) {
             Log.e("WaterMeterApp_API", "🚨 [HTTP 401] Access Token หมดอายุ -> OkHttp Authenticator จะส่ง /auth/refresh เบื้องหลัง")
         } else if (!response.isSuccessful) {
-            val errorBodyPeek = try { response.peekBody(1024 * 1024).string() } catch (_: Exception) { "" }
-            Log.e("WaterMeterApp_API", "⚠️ [SERVER ERROR] Status Code: ${response.code()} | Message: ${response.message()} | Detail: $errorBodyPeek")
+            Log.e("WaterMeterApp_API", "⚠️ [SERVER ERROR] Status Code: ${response.code()} | Message: ${response.message()} | Detail: $responseBodyPeek")
         } else {
-            Log.d("WaterMeterApp_API", "✅ [SERVER SUCCESS] HTTP ${response.code()}")
+            Log.d("WaterMeterApp_API", "✅ [SERVER SUCCESS] HTTP ${response.code()} | Response Body: $responseBodyPeek")
         }
         Log.d("WaterMeterApp_API", "==================================================")
         response

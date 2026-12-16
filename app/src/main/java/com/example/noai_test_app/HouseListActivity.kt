@@ -381,6 +381,16 @@ fun HouseListScreenContent(
     viewModel: HouseViewModel,
     onHouseClick: (String) -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val tokenManager = remember { TokenManager(context) }
+    val storedObtName by tokenManager.obtName.collectAsState(initial = null)
+    val storedObtId by tokenManager.obtId.collectAsState(initial = null)
+    val obtBadgeText = when {
+        !storedObtName.isNullOrBlank() -> storedObtName
+        !storedObtId.isNullOrBlank() -> "อบต. รหัส $storedObtId"
+        else -> null
+    }
+
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedStatusFilter by rememberSaveable { mutableStateOf<HouseStatus?>(null) }
 
@@ -407,7 +417,7 @@ fun HouseListScreenContent(
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = "รายการบ้าน",
+                text = if (obtBadgeText != null) "รายการบ้าน - $obtBadgeText" else "รายการบ้าน",
                 color = Color.White,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,

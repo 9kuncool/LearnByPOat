@@ -137,6 +137,11 @@ data class Customer(
     @SerializedName("tenant_id") val tenantId: String? = null,
     @SerializedName("customer_no") val customerNo: String? = null,
     @SerializedName("full_name") val fullName: String? = null,
+    @SerializedName("name") val name: String? = null,
+    @SerializedName("first_name") val firstName: String? = null,
+    @SerializedName("last_name") val lastName: String? = null,
+    @SerializedName("owner_name") val ownerName: String? = null,
+    @SerializedName("customer_name") val customerName: String? = null,
     @SerializedName("national_id") val nationalId: String? = null,
     @SerializedName("phone") val phone: String? = null,
     @SerializedName("email") val email: String? = null,
@@ -151,6 +156,17 @@ data class Customer(
     @SerializedName("status") val status: String? = "active",
     @SerializedName("meters") val meters: List<MeterDto>? = emptyList()
 ) {
+    fun getEffectiveOwnerName(): String {
+        val compositeName = if (!firstName.isNullOrBlank() || !lastName.isNullOrBlank()) {
+            listOfNotNull(firstName, lastName).joinToString(" ").trim()
+        } else null
+
+        val candidates = listOfNotNull(fullName, name, compositeName, ownerName, customerName)
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+
+        return candidates.firstOrNull() ?: "ไม่ระบุชื่อ"
+    }
     fun getPrimaryMeterId(): String? {
         val meterIntId = meters?.firstOrNull()?.id
         return meterIntId?.toString() ?: meters?.firstOrNull()?.meterSerial
@@ -202,8 +218,63 @@ data class LoginResponse(
     @SerializedName("access_token") val accessToken: String? = null,
     @SerializedName("refresh_token") val refreshToken: String? = null,
     @SerializedName("message") val message: String? = null,
-    @SerializedName("user") val user: UserDto? = null
-)
+    @SerializedName("user") val user: UserDto? = null,
+    @SerializedName("obt_id") val obtId: String? = null,
+    @SerializedName("tenant_id") val tenantId: String? = null,
+    @SerializedName("obt_name") val obtName: String? = null,
+    @SerializedName("obt") val obt: ObtDto? = null
+) {
+    fun getEffectiveObtId(): String? = obtId ?: tenantId ?: obt?.id?.toString() ?: user?.getEffectiveObtId()
+    fun getEffectiveObtName(): String? = obtName ?: obt?.name ?: user?.getEffectiveObtName()
+}
+
+data class UserMeResponse(
+    @SerializedName("id") val id: String? = null,
+    @SerializedName("username") val username: String? = null,
+    @SerializedName("name") val name: String? = null,
+    @SerializedName("role") val role: String? = null,
+    @SerializedName("obt_id") val obtId: String? = null,
+    @SerializedName("tenant_id") val tenantId: String? = null,
+    @SerializedName("obt_name") val obtName: String? = null,
+    @SerializedName("obt") val obt: ObtDto? = null,
+    @SerializedName("user") val user: UserDto? = null,
+    @SerializedName("data") val data: UserDto? = null
+) {
+    fun getEffectiveObtId(): String? = obtId ?: tenantId ?: obt?.id?.toString() ?: user?.getEffectiveObtId() ?: data?.getEffectiveObtId()
+    fun getEffectiveObtName(): String? = obtName ?: obt?.name ?: user?.getEffectiveObtName() ?: data?.getEffectiveObtName()
+    fun getEffectiveUsername(): String? = username ?: user?.username ?: data?.username
+    fun getEffectiveUserId(): String? = id ?: user?.id ?: data?.id
+}
+
+fun parseObtInfoFromJwt(jwtToken: String?): Pair<String?, String?> {
+    if (jwtToken.isNullOrBlank()) return Pair(null, null)
+    return try {
+        val parts = jwtToken.split(".")
+        if (parts.size >= 2) {
+            val payloadBase64 = parts[1]
+            val decodedBytes = android.util.Base64.decode(payloadBase64, android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING)
+            val jsonString = String(decodedBytes, Charsets.UTF_8)
+            val jsonObj = org.json.JSONObject(jsonString)
+
+            val obtId = when {
+                jsonObj.has("obt_id") && !jsonObj.isNull("obt_id") -> jsonObj.optString("obt_id")
+                jsonObj.has("tenant_id") && !jsonObj.isNull("tenant_id") -> jsonObj.optString("tenant_id")
+                jsonObj.has("obtId") && !jsonObj.isNull("obtId") -> jsonObj.optString("obtId")
+                else -> null
+            }
+            val obtName = when {
+                jsonObj.has("obt_name") && !jsonObj.isNull("obt_name") -> jsonObj.optString("obt_name")
+                jsonObj.has("obtName") && !jsonObj.isNull("obtName") -> jsonObj.optString("obtName")
+                else -> null
+            }
+            Pair(obtId, obtName)
+        } else {
+            Pair(null, null)
+        }
+    } catch (_: Exception) {
+        Pair(null, null)
+    }
+}
 
 data class RefreshTokenRequest(
     @SerializedName("refresh_token") val refreshToken: String
@@ -220,6 +291,19 @@ data class UserDto(
     @SerializedName("id") val id: String? = null,
     @SerializedName("username") val username: String? = null,
     @SerializedName("name") val name: String? = null,
-    @SerializedName("role") val role: String? = null
+    @SerializedName("role") val role: String? = null,
+    @SerializedName("obt_id") val obtId: String? = null,
+    @SerializedName("tenant_id") val tenantId: String? = null,
+    @SerializedName("obt_name") val obtName: String? = null,
+    @SerializedName("obt") val obt: ObtDto? = null
+) {
+    fun getEffectiveObtId(): String? = obtId ?: tenantId ?: obt?.id?.toString()
+    fun getEffectiveObtName(): String? = obtName ?: obt?.name
+}
+
+data class ObtDto(
+    @SerializedName("id") val id: Int? = null,
+    @SerializedName("name") val name: String? = null,
+    @SerializedName("province") val province: String? = null
 )
 

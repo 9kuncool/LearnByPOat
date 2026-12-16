@@ -20,6 +20,7 @@ import kotlinx.coroutines.withContext
 
 class HouseViewModel(application: Application) : AndroidViewModel(application) {
     private val houseDao = AppDatabase.getDatabase(application).houseDao()
+    private val tokenManager = com.example.noai_test_app.data.TokenManager(application)
 
     private val _housesList = mutableStateListOf<House>()
     val housesList: List<House> get() = _housesList
@@ -76,10 +77,12 @@ class HouseViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun observeHouses() {
         viewModelScope.launch(Dispatchers.IO) {
-            houseDao.getAllHouses().collectLatest { entities ->
-                withContext(Dispatchers.Main) {
-                    _housesList.clear()
-                    _housesList.addAll(entities.map { it.toHouse() })
+            tokenManager.obtId.collectLatest { currentObtId ->
+                houseDao.getHousesByObtId(currentObtId).collectLatest { entities ->
+                    withContext(Dispatchers.Main) {
+                        _housesList.clear()
+                        _housesList.addAll(entities.map { it.toHouse() })
+                    }
                 }
             }
         }
@@ -92,11 +95,45 @@ class HouseViewModel(application: Application) : AndroidViewModel(application) {
                 apiError = null
             }
             try {
-                android.util.Log.d("WaterMeterApp", "[API] กำลังเรียก GET /customers หรือ /api/customers...")
+                var currentObtId = tokenManager.getObtIdSync()
+                if (currentObtId.isNullOrBlank()) {
+                    try {
+                        val meResponse = try {
+                            RetrofitClient.apiService.getAuthMe()
+                        } catch (_: Exception) {
+                            RetrofitClient.apiService.getApiAuthMe()
+                        }
+                        val meObtId = meResponse.getEffectiveObtId()
+                        val meObtName = meResponse.getEffectiveObtName()
+                        if (!meObtId.isNullOrBlank()) {
+                            currentObtId = meObtId
+                            val token = tokenManager.getAccessTokenSync()
+                            if (!token.isNullOrBlank()) {
+                                tokenManager.saveTokens(
+                                    accessToken = token,
+                                    refreshToken = tokenManager.getRefreshTokenSync(),
+                                    obtId = meObtId,
+                                    obtName = meObtName
+                                )
+                            }
+                        }
+                    } catch (_: Exception) {}
+                }
+
+                android.util.Log.d("WaterMeterApp", "[API] กำลังเรียก GET /customers (obtId: $currentObtId)...")
                 val jsonElement = try {
-                    RetrofitClient.apiService.getCustomersRaw()
-                } catch (_: Exception) {
-                    RetrofitClient.apiService.getApiCustomersRaw()
+                    try {
+                        RetrofitClient.apiService.getCustomersRaw(tenantId = currentObtId)
+                    } catch (_: Exception) {
+                        RetrofitClient.apiService.getApiCustomersRaw(tenantId = currentObtId)
+                    }
+                } catch (e: Exception) {
+                    android.util.Log.w("WaterMeterApp", "[API] ⚠️ ดึงข้อมูลด้วย tenant_id ไม่สำเร็จ กำลังลองดึงแบบไม่ระบุ tenant_id fallback: ${e.message}")
+                    try {
+                        RetrofitClient.apiService.getCustomersRaw(tenantId = null)
+                    } catch (_: Exception) {
+                        RetrofitClient.apiService.getApiCustomersRaw(tenantId = null)
+                    }
                 }
                 val apiCustomers = com.example.noai_test_app.data.parseCustomersJson(jsonElement)
                 android.util.Log.d("WaterMeterApp", "[API] ได้รับข้อมูลลูกค้าจำนวน: ${apiCustomers.size} รายการ")
@@ -142,14 +179,15 @@ class HouseViewModel(application: Application) : AndroidViewModel(application) {
 
                         HouseEntity(
                             houseNumber = houseNum,
-                            ownerName = c.fullName ?: "ไม่ระบุชื่อ",
+                            ownerName = c.getEffectiveOwnerName(),
                             status = houseStatus.name,
                             lastMonthReading = prevReading,
                             currentMonthReading = currReading,
                             calculatedBill = if (bill != null && bill >= 0) bill else null,
                             note = null,
                             isSynced = bill != null,
-                            meterId = realMeterId
+                            meterId = realMeterId,
+                            obtId = currentObtId ?: c.tenantId
                         )
                     }
                     for (entity in fetchedHouses) {
@@ -157,6 +195,7 @@ class HouseViewModel(application: Application) : AndroidViewModel(application) {
                         if (existing == null) {
                             houseDao.insertHouse(entity)
                         } else {
+                            val updatedOwnerName = if (entity.ownerName != "ไม่ระบุชื่อ" && entity.ownerName.isNotBlank()) entity.ownerName else existing.ownerName
                             val updatedStatus = if (entity.status == HouseStatus.RECORDED.name) entity.status else existing.status
                             val updatedCurrReading = if (entity.currentMonthReading != null) entity.currentMonthReading else existing.currentMonthReading
                             val updatedBill = if (entity.calculatedBill != null) entity.calculatedBill else existing.calculatedBill
@@ -164,7 +203,7 @@ class HouseViewModel(application: Application) : AndroidViewModel(application) {
 
                             houseDao.updateHouse(
                                 existing.copy(
-                                    ownerName = entity.ownerName,
+                                    ownerName = updatedOwnerName,
                                     status = updatedStatus,
                                     lastMonthReading = entity.lastMonthReading,
                                     currentMonthReading = updatedCurrReading,

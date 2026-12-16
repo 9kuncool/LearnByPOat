@@ -42,7 +42,15 @@ fun EmployeeScreen(
     val context = LocalContext.current
     val tokenManager = remember { TokenManager(context) }
     val storedUsername by tokenManager.username.collectAsState(initial = null)
+    val storedObtName by tokenManager.obtName.collectAsState(initial = null)
+    val storedObtId by tokenManager.obtId.collectAsState(initial = null)
     val displayUsername = (username ?: storedUsername)?.ifBlank { null } ?: "ไม่ระบุ"
+    val displayObt = when {
+        !storedObtName.isNullOrBlank() && !storedObtId.isNullOrBlank() -> "$storedObtName (รหัส: $storedObtId)"
+        !storedObtName.isNullOrBlank() -> storedObtName
+        !storedObtId.isNullOrBlank() -> "อบต. รหัส $storedObtId"
+        else -> "ไม่ระบุสังกัด (ทุก อบต.)"
+    }
 
     var showLogoutDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -147,6 +155,14 @@ fun EmployeeScreen(
                         text = "ชื่อผู้ใช้ : $displayUsername",
                         fontSize = 15.sp,
                         color = Color.DarkGray,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "🏛️ สังกัด: $displayObt",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFF1565C0),
                         textAlign = TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(4.dp))

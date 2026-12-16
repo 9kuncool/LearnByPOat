@@ -12,6 +12,9 @@ interface HouseDao {
     @Query("SELECT * FROM houses")
     fun getAllHouses(): Flow<List<HouseEntity>>
 
+    @Query("SELECT * FROM houses WHERE obtId = :obtId OR :obtId IS NULL OR :obtId = '' OR obtId IS NULL OR obtId = ''")
+    fun getHousesByObtId(obtId: String?): Flow<List<HouseEntity>>
+
     @Query("SELECT * FROM houses WHERE houseNumber = :houseNumber")
     suspend fun getHouseByNumber(houseNumber: String): HouseEntity?
 
@@ -32,4 +35,7 @@ interface HouseDao {
 
     @Query("SELECT COUNT(*) FROM houses")
     suspend fun getCount(): Int
+
+    @Query("DELETE FROM houses")
+    suspend fun clearAllHouses()
 }

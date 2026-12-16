@@ -20,6 +20,8 @@ class TokenManager(private val context: Context) {
         private val REFRESH_TOKEN_KEY = stringPreferencesKey("refresh_token")
         private val USER_ID_KEY = stringPreferencesKey("user_id")
         private val USERNAME_KEY = stringPreferencesKey("username")
+        private val OBT_ID_KEY = stringPreferencesKey("obt_id")
+        private val OBT_NAME_KEY = stringPreferencesKey("obt_name")
         private val TOKEN_SAVED_AT_KEY = androidx.datastore.preferences.core.longPreferencesKey("token_saved_at")
     }
 
@@ -38,6 +40,16 @@ class TokenManager(private val context: Context) {
         preferences[USERNAME_KEY]
     }
 
+    // Flow สำหรับดูข้อมูล อบต. ID
+    val obtId: Flow<String?> = context.dataStore.data.map { preferences ->
+        preferences[OBT_ID_KEY]
+    }
+
+    // Flow สำหรับดูข้อมูล ชื่อ อบต.
+    val obtName: Flow<String?> = context.dataStore.data.map { preferences ->
+        preferences[OBT_NAME_KEY]
+    }
+
     // Flow สำหรับเวลาที่บันทึก Token
     val tokenSavedAt: Flow<Long?> = context.dataStore.data.map { preferences ->
         preferences[TOKEN_SAVED_AT_KEY]
@@ -48,16 +60,20 @@ class TokenManager(private val context: Context) {
         accessToken: String,
         refreshToken: String? = null,
         userId: String? = null,
-        username: String? = null
+        username: String? = null,
+        obtId: String? = null,
+        obtName: String? = null
     ) {
         context.dataStore.edit { preferences ->
             preferences[ACCESS_TOKEN_KEY] = accessToken
             refreshToken?.let { preferences[REFRESH_TOKEN_KEY] = it }
             userId?.let { preferences[USER_ID_KEY] = it }
             username?.let { preferences[USERNAME_KEY] = it }
+            obtId?.let { preferences[OBT_ID_KEY] = it }
+            obtName?.let { preferences[OBT_NAME_KEY] = it }
             preferences[TOKEN_SAVED_AT_KEY] = System.currentTimeMillis()
         }
-        Log.d("TokenManager", "🔑 Token saved successfully! Token: $accessToken")
+        Log.d("TokenManager", "🔑 Token and OBT info saved successfully! Token: $accessToken, OBT: $obtName ($obtId)")
     }
 
     // ดึง Access Token แบบ Synchronous/One-shot สำหรับใช้งานใน Retrofit Interceptor
@@ -70,6 +86,30 @@ class TokenManager(private val context: Context) {
     suspend fun getRefreshTokenSync(): String? {
         val preferences = context.dataStore.data.firstOrNull()
         return preferences?.get(REFRESH_TOKEN_KEY)
+    }
+
+    // ดึง User ID แบบ Synchronous
+    suspend fun getUserIdSync(): String? {
+        val preferences = context.dataStore.data.firstOrNull()
+        return preferences?.get(USER_ID_KEY)
+    }
+
+    // ดึง Username แบบ Synchronous
+    suspend fun getUsernameSync(): String? {
+        val preferences = context.dataStore.data.firstOrNull()
+        return preferences?.get(USERNAME_KEY)
+    }
+
+    // ดึง OBT ID แบบ Synchronous
+    suspend fun getObtIdSync(): String? {
+        val preferences = context.dataStore.data.firstOrNull()
+        return preferences?.get(OBT_ID_KEY)
+    }
+
+    // ดึง OBT Name แบบ Synchronous
+    suspend fun getObtNameSync(): String? {
+        val preferences = context.dataStore.data.firstOrNull()
+        return preferences?.get(OBT_NAME_KEY)
     }
 
     // ดึงเวลาที่บันทึก Token แบบ Synchronous

@@ -326,14 +326,54 @@ fun LoginScreen(
 
                                 val token = response.token ?: response.accessToken
                                 if (!token.isNullOrBlank()) {
+                                    val jwtObtInfo = com.example.noai_test_app.data.parseObtInfoFromJwt(token)
+                                    var finalObtId = response.getEffectiveObtId() ?: jwtObtInfo.first
+                                    var finalObtName = response.getEffectiveObtName() ?: jwtObtInfo.second
+                                    var finalUserId = response.user?.id
+                                    var finalUsername = response.user?.username ?: inputUsername
+
+                                    // 1. บันทึก Token เบื้องต้นเพื่อให้ Retrofit Interceptor ใช้ Bearer Token ในการเรียก /auth/me
                                     tokenManager.saveTokens(
                                         accessToken = token,
                                         refreshToken = response.refreshToken,
-                                        userId = response.user?.id,
-                                        username = response.user?.username ?: inputUsername
+                                        userId = finalUserId,
+                                        username = finalUsername,
+                                        obtId = finalObtId,
+                                        obtName = finalObtName
                                     )
+
+                                    // 2. เรียก GET /auth/me (หรือ /api/auth/me) เพื่อดึงโปรไฟล์และ อบต. ล่าสุดของผู้ใช้
+                                    try {
+                                        val meResponse = try {
+                                            RetrofitClient.apiService.getAuthMe()
+                                        } catch (_: Exception) {
+                                            RetrofitClient.apiService.getApiAuthMe()
+                                        }
+                                        val meObtId = meResponse.getEffectiveObtId()
+                                        val meObtName = meResponse.getEffectiveObtName()
+                                        val meUsername = meResponse.getEffectiveUsername()
+                                        val meUserId = meResponse.getEffectiveUserId()
+
+                                        if (!meObtId.isNullOrBlank()) finalObtId = meObtId
+                                        if (!meObtName.isNullOrBlank()) finalObtName = meObtName
+                                        if (!meUsername.isNullOrBlank()) finalUsername = meUsername
+                                        if (!meUserId.isNullOrBlank()) finalUserId = meUserId
+
+                                        tokenManager.saveTokens(
+                                            accessToken = token,
+                                            refreshToken = response.refreshToken,
+                                            userId = finalUserId,
+                                            username = finalUsername,
+                                            obtId = finalObtId,
+                                            obtName = finalObtName
+                                        )
+                                        Log.d("LoginScreen", "✅ GET /auth/me Success! User: $finalUsername, OBT: $finalObtName ($finalObtId)")
+                                    } catch (e: Exception) {
+                                        Log.w("LoginScreen", "⚠️ GET /auth/me Failed or Not Implemented Yet: ${e.message}")
+                                    }
+
                                     isLoginSuccess = true
-                                    Log.d("LoginScreen", "✅ API Login Success! Token: $token")
+                                    Log.d("LoginScreen", "✅ API Login Complete! Token: $token, OBT: $finalObtName ($finalObtId)")
                                 }
                             } catch (e: Exception) {
                                 Log.d("LoginScreen", "⚠️ Server API Login Failed or Offline: ${e.localizedMessage}")
