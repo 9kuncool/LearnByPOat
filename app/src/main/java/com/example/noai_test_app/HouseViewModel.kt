@@ -399,4 +399,20 @@ class HouseViewModel(application: Application) : AndroidViewModel(application) {
     fun clearSyncMessage() {
         syncMessage = null
     }
+
+    fun clearLocalData() {
+        viewModelScope.launch(Dispatchers.IO) {
+            android.util.Log.d("WaterMeterApp", "🧹 [Logout] ทำการล้างข้อมูลทั้งหมดในเครื่อง (Room DB + DataStore + Prefs)...")
+            houseDao.clearAllHouses()
+            tokenManager.clearTokens()
+            prefs.edit().remove("last_sync_time").apply()
+            withContext(Dispatchers.Main) {
+                _housesList.clear()
+                lastSyncTimeFormatted = null
+                apiError = null
+                syncMessage = null
+                android.util.Log.d("WaterMeterApp", "✅ [Logout] ล้างข้อมูลในเครื่องสำเร็จแล้ว")
+            }
+        }
+    }
 }

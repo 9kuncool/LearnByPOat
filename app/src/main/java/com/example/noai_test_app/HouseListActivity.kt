@@ -366,7 +366,10 @@ fun MainAuthenticatedScreen(
                         val usernameState by tokenManager.username.collectAsState(initial = null)
                         EmployeeScreen(
                             username = usernameState,
-                            onLogout = onLogout
+                            onLogout = {
+                                viewModel.clearLocalData()
+                                onLogout()
+                            }
                         )
                     }
                 }
