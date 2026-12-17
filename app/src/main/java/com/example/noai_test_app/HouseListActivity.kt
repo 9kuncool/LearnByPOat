@@ -420,7 +420,7 @@ fun HouseListScreenContent(
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = if (obtBadgeText != null) "รายการบ้าน - $obtBadgeText" else "รายการบ้าน",
+                text = if (obtBadgeText != null) "รายการบ้าน\n$obtBadgeText" else "รายการบ้าน",
                 color = Color.White,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,

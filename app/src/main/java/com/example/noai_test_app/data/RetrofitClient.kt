@@ -30,8 +30,8 @@ object RetrofitClient {
     }
 
     // ค่า URL หลักและสำรองสำหรับสภาพแวดล้อมต่างๆ
-    const val EMULATOR_BASE_URL = "http://172.16.10.32:3001/"
-    const val REAL_DEVICE_BASE_URL = "http://172.16.10.32:3001/"
+    const val EMULATOR_BASE_URL = "https://hung-lewis-alfred-allergy.trycloudflare.com/"
+    const val REAL_DEVICE_BASE_URL = "https://hung-lewis-alfred-allergy.trycloudflare.com/"
     const val REAL_DEVICE_SECONDARY_BASE_URL = "http://172.16.20.35:3001/"
 
     // กำหนด Custom BASE_URL หากต้องการระบุ IP ด้วยตนเอง
