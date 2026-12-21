@@ -28,7 +28,7 @@ POST /meters (เพิ่มและผูกมิเตอร์ใหม่
 ◦
 Readings:
 ▪
-GET /readings/meters/{meterId}/latest (สำคัญ: สำหรับดึงเลขมิเตอร์เดือนก่อน prev_reading)
+GET /readings/meter/{customerId}/latest (สำคัญ: สำหรับดึงเลขมิเตอร์เดือนก่อน prev_reading โดยระบุ customerId หรือ meterId)
 ▪
 POST /readings (บันทึกผลการจดหน่วยน้ำ)
 ◦

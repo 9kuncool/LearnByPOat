@@ -26,7 +26,8 @@
 | 1 | `id` | `serial4` | Yes | `nextval('customers_id_seq')` | รหัสผู้ใช้น้ำ (Primary Key) |
 | 2 | `full_name` | `text` | Yes | - | ชื่อ-นามสกุล ของผู้ใช้น้ำ |
 | 3 | `phone` | `text` | Yes | - | เบอร์โทรศัพท์ติดต่อ |
-| 4 | `address` | `text` | No | - | ที่อยู่ติดตั้งมิเตอร์ / ที่อยู่จัดส่งบิล |
+| 4 | `address` | `text` | No | - | ที่อยู่ติดตั้งมิเตอร์ / บ้านเลขที่ |
+| 5 | `obt_id` | `int4` | No | - | รหัส อบต. สังกัด (Foreign Key อ้างอิง `obts.id`) |
 
 ---
 
@@ -39,6 +40,7 @@
 | 2 | `customer_id` | `int4` | Yes | - | รหัสผู้ใช้น้ำเจ้าของมิเตอร์ (Foreign Key อ้างอิง `customers.id`) |
 | 3 | `meter_serial` | `text` | Yes | - | หมายเลขซีเรียลบนตัวมิเตอร์น้ำ |
 | 4 | `location` | `text` | No | - | ตำแหน่งหรือจุดที่ติดตั้งมิเตอร์ |
+| 5 | `obt_id` | `int4` | No | - | รหัส อบต. สังกัด (Foreign Key อ้างอิง `obts.id`) |
 
 ---
 
@@ -67,3 +69,15 @@
 | 4 | `status` | `text` | Yes | `'UNPAID'` | สถานะการชำระเงิน (ค่าเริ่มต้นคือ `'UNPAID'`) |
 | 5 | `due_date` | `timestamptz` | No | - | วันครบกำหนดชำระเงิน |
 | 6 | `paid_date` | `timestamptz` | No | - | วันเวลาที่ลูกค้าชำระเงินเรียบร้อยแล้ว |
+
+---
+
+## 6. ตาราง `obts` (ข้อมูลองค์กรปกครองส่วนท้องถิ่น / อบต.)
+เก็บข้อมูล อบต. แต่ละพื้นที่สำหรับแยกการจัดการผู้ใช้น้ำของเจ้าหน้าที่แต่ละเขต
+
+| ลำดับ | Column Name | Data Type | Not Null | Default | คำอธิบาย |
+| :---: | :--- | :--- | :---: | :--- | :--- |
+| 1 | `id` | `serial4` | Yes | `nextval('obts_id_seq')` | รหัส อบต. (Primary Key) |
+| 2 | `name` | `text` | Yes | - | ชื่อองค์กรปกครองส่วนท้องถิ่น / อบต. |
+| 3 | `province` | `text` | No | - | ชื่อจังหวัด |
+| 4 | `created_at` | `timestamptz` | No | `CURRENT_TIMESTAMP` | วันเวลาที่บันทึกข้อมูล |

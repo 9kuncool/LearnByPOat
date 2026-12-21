@@ -136,7 +136,13 @@ class HouseViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
                 val apiCustomers = com.example.noai_test_app.data.parseCustomersJson(jsonElement)
-                android.util.Log.d("WaterMeterApp", "[API] ได้รับข้อมูลลูกค้าจำนวน: ${apiCustomers.size} รายการ")
+                android.util.Log.d("WaterMeterApp", "[API] 📥 ได้รับข้อมูลลูกค้าจำนวน ${apiCustomers.size} รายการจาก GET /customers:")
+                apiCustomers.forEachIndexed { idx, c ->
+                    val hNum = c.customerNo?.ifBlank { c.address } ?: c.address ?: "N/A"
+                    val oName = c.getEffectiveOwnerName()
+                    val pMeter = c.getPrimaryMeterId() ?: "ไม่มีมิเตอร์แนบมา"
+                    android.util.Log.d("WaterMeterApp", "  [$idx] customer_id: ${c.id} | บ้านเลขที่ (address/no): $hNum | ชื่อ: $oName | meter_id: $pMeter")
+                }
 
                 if (apiCustomers.isNotEmpty()) {
                     val fetchedHouses = apiCustomers.map { c ->
@@ -150,9 +156,13 @@ class HouseViewModel(application: Application) : AndroidViewModel(application) {
                                 primaryMeterId
                             } else {
                                 val meterElement = RetrofitClient.apiService.getMetersByCustomer(customerId)
-                                com.example.noai_test_app.data.parseMeterIdJson(meterElement)
+                                val parsedMeterId = com.example.noai_test_app.data.parseMeterIdJson(meterElement)
+                                val parsedSerial = com.example.noai_test_app.data.parseMeterSerialJson(meterElement)
+                                android.util.Log.d("WaterMeterApp", "[API] 📥 GET /meters/customer/$customerId -> meter_id: $parsedMeterId | meter_serial: $parsedSerial | Response: $meterElement")
+                                parsedMeterId
                             }
-                        } catch (_: Exception) {
+                        } catch (e: Exception) {
+                            android.util.Log.w("WaterMeterApp", "[API] ⚠️ เรียก GET /meters/customer/$customerId ล้มเหลว: ${e.message}")
                             null
                         }
 
@@ -304,15 +314,75 @@ class HouseViewModel(application: Application) : AndroidViewModel(application) {
 
                 val syncedNumbers = mutableListOf<String>()
                 val billingMonthFormatted = java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.US).format(java.util.Date())
+                val currentObtId = tokenManager.getObtIdSync()
 
                 for (entity in unsyncedList) {
                     val house = entity.toHouse()
-                    val cleanId = house.houseNumber.split(" ").firstOrNull()?.trim() ?: house.houseNumber
-                    val meterIdInt = house.meterId?.toIntOrNull() ?: cleanId.toIntOrNull() ?: 10
+                    val houseNum = house.houseNumber.trim()
 
-                    // 1. ตรวจสอบเลขมิเตอร์ล่าสุดจากเซิร์ฟเวอร์ก่อนส่ง (ป้องกันเลขมิเตอร์น้อยกว่าเดือนก่อนบนเซิร์ฟเวอร์)
+                    // 1. ดึง meter_id จาก Room DB ก่อน
+                    var resolvedMeterIdInt: Int? = house.meterId?.toIntOrNull()
+
+                    // 2. หากยังไม่มี meter_id ใน Room DB ให้ดึงข้อมูลลูกค้าจากเซิร์ฟเวอร์เพื่อจับคู่บ้านเลขที่กับ customer_id และ meter_id จริง
+                    if (resolvedMeterIdInt == null) {
+                        try {
+                            val customersJson = try {
+                                RetrofitClient.apiService.getCustomersRaw(tenantId = currentObtId)
+                            } catch (_: Exception) {
+                                try {
+                                    RetrofitClient.apiService.getCustomersRaw(tenantId = null)
+                                } catch (_: Exception) {
+                                    RetrofitClient.apiService.getApiCustomersRaw(tenantId = null)
+                                }
+                            }
+                            val customersList = com.example.noai_test_app.data.parseCustomersJson(customersJson)
+                            val cleanHouseNum = houseNum.split(" ").firstOrNull()?.trim() ?: houseNum
+
+                            val matchedCustomer = customersList.firstOrNull { c ->
+                                c.customerNo?.trim() == houseNum || 
+                                c.address?.trim() == houseNum || 
+                                c.id?.trim() == houseNum ||
+                                c.customerNo?.trim() == cleanHouseNum ||
+                                c.address?.trim() == cleanHouseNum
+                            }
+
+                            if (matchedCustomer != null) {
+                                val custId = matchedCustomer.id?.ifBlank { houseNum } ?: houseNum
+
+                                // 2.1 อ่าน meter_id จาก customer object ก่อน
+                                var serverMeterId = matchedCustomer.getPrimaryMeterId()?.toIntOrNull()
+
+                                // 2.2 หากไม่มีใน customer object ให้ยิง GET /meters/customer/{customerId}
+                                if (serverMeterId == null) {
+                                    try {
+                                        val meterElement = RetrofitClient.apiService.getMetersByCustomer(custId)
+                                        val parsedMeterIdStr = com.example.noai_test_app.data.parseMeterIdJson(meterElement)
+                                        val parsedSerial = com.example.noai_test_app.data.parseMeterSerialJson(meterElement)
+                                        android.util.Log.d("WaterMeterApp", "[Sync] 📥 GET /meters/customer/$custId -> meter_id: $parsedMeterIdStr | meter_serial: $parsedSerial | Response: $meterElement")
+                                        serverMeterId = parsedMeterIdStr?.toIntOrNull()
+                                    } catch (e: Exception) {
+                                        android.util.Log.w("WaterMeterApp", "[Sync] ⚠️ GET /meters/customer/$custId ล้มเหลว: ${e.message}")
+                                    }
+                                }
+
+                                if (serverMeterId != null) {
+                                    resolvedMeterIdInt = serverMeterId
+                                    houseDao.updateHouse(entity.copy(meterId = serverMeterId.toString()))
+                                    android.util.Log.d("WaterMeterApp", "[Sync] 🎯 ค้นพบ meter_id จริงจากเซิร์ฟเวอร์: $serverMeterId (บ้าน $houseNum, customer_id: $custId)")
+                                }
+                            }
+                        } catch (e: Exception) {
+                            android.util.Log.w("WaterMeterApp", "[Sync] ⚠️ ไม่สามารถค้นหาข้อมูลมิเตอร์จากเซิร์ฟเวอร์ได้: ${e.message}")
+                        }
+                    }
+
+                    if (resolvedMeterIdInt == null) {
+                        throw IllegalStateException("ไม่พบข้อมูลมิเตอร์ของบ้านเลขที่ $houseNum ในระบบเซิร์ฟเวอร์ (โปรดกด 'ดึงข้อมูลจาก API' เพื่อโหลดมิเตอร์จริงก่อนส่ง)")
+                    }
+
+                    // 3. ตรวจสอบเลขมิเตอร์ล่าสุดจากเซิร์ฟเวอร์ก่อนส่ง
                     val serverLatestReading = try {
-                        val readingElement = RetrofitClient.apiService.getLatestReading(meterIdInt.toString())
+                        val readingElement = RetrofitClient.apiService.getLatestReading(resolvedMeterIdInt.toString())
                         com.example.noai_test_app.data.parseLatestReadingDetails(readingElement)
                     } catch (_: Exception) {
                         null
@@ -332,14 +402,15 @@ class HouseViewModel(application: Application) : AndroidViewModel(application) {
                     } else 0
 
                     val request = com.example.noai_test_app.data.RecordReadingRequest(
-                        meterId = meterIdInt,
+                        meterId = resolvedMeterIdInt,
                         billingMonth = billingMonthFormatted,
                         prevReading = realPrevReading,
                         currReading = effectiveCurrReading,
                         unitsUsed = calculatedUnits
                     )
 
-                    android.util.Log.d("WaterMeterApp", "[Sync] กำลัง POST ข้อมูลบ้านเลขที่ ${house.houseNumber} (meter_id: $meterIdInt, billing_month: $billingMonthFormatted, prev: $realPrevReading, curr: $effectiveCurrReading, units: $calculatedUnits) ไปยัง API /readings...")
+                    android.util.Log.d("WaterMeterApp", "[Sync] กำลัง POST ข้อมูลบ้านเลขที่ ${house.houseNumber} (meter_id: $resolvedMeterIdInt, billing_month: $billingMonthFormatted, prev: $realPrevReading, curr: $effectiveCurrReading, units: $calculatedUnits) ไปยัง API /readings...")
+
                     RetrofitClient.apiService.recordReading(request)
                     syncedNumbers.add(house.houseNumber)
                     android.util.Log.d("WaterMeterApp", "[Sync] ✅ ส่งบ้านเลขที่ ${house.houseNumber} สำเร็จ!")

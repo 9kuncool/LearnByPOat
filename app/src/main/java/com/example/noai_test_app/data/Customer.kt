@@ -54,6 +54,41 @@ fun parseMeterIdJson(jsonElement: JsonElement): String? {
                 it.get("id").asString
             } else if (it.has("meter_id") && !it.get("meter_id").isJsonNull) {
                 it.get("meter_id").asString
+            } else if (it.has("meter_serial") && !it.get("meter_serial").isJsonNull) {
+                it.get("meter_serial").asString
+            } else if (it.has("meter_no") && !it.get("meter_no").isJsonNull) {
+                it.get("meter_no").asString
+            } else {
+                null
+            }
+        }
+    } catch (_: Exception) {
+        null
+    }
+}
+
+fun parseMeterSerialJson(jsonElement: JsonElement): String? {
+    return try {
+        val obj = if (jsonElement.isJsonObject && jsonElement.asJsonObject.has("data")) {
+            val dataVal = jsonElement.asJsonObject.get("data")
+            if (dataVal.isJsonObject) {
+                dataVal.asJsonObject
+            } else if (dataVal.isJsonArray && dataVal.asJsonArray.size() > 0) {
+                dataVal.asJsonArray.get(0).asJsonObject
+            } else {
+                null
+            }
+        } else if (jsonElement.isJsonObject) {
+            jsonElement.asJsonObject
+        } else if (jsonElement.isJsonArray && jsonElement.asJsonArray.size() > 0) {
+            jsonElement.asJsonArray.get(0).asJsonObject
+        } else {
+            null
+        }
+
+        obj?.let {
+            if (it.has("meter_serial") && !it.get("meter_serial").isJsonNull) {
+                it.get("meter_serial").asString
             } else if (it.has("meter_no") && !it.get("meter_no").isJsonNull) {
                 it.get("meter_no").asString
             } else {
@@ -189,8 +224,10 @@ data class Customer(
 }
 
 data class AddMeterRequest(
-    @SerializedName("customer_id") val customerId: String,
-    @SerializedName("meter_no") val meterNo: String,
+    @SerializedName("customer_id") val customerId: Any? = null,
+    @SerializedName("meter_serial") val meterSerial: String? = null,
+    @SerializedName("meter_no") val meterNo: String? = null,
+    @SerializedName("location") val location: String? = null,
     @SerializedName("installation_date") val installationDate: String? = null
 )
 

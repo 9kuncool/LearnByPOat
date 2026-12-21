@@ -30,9 +30,9 @@ object RetrofitClient {
     }
 
     // ค่า URL หลักและสำรองสำหรับสภาพแวดล้อมต่างๆ
-    const val EMULATOR_BASE_URL = "https://hung-lewis-alfred-allergy.trycloudflare.com/"
-    const val REAL_DEVICE_BASE_URL = "https://hung-lewis-alfred-allergy.trycloudflare.com/"
-    const val REAL_DEVICE_SECONDARY_BASE_URL = "http://172.16.20.35:3001/"
+    const val EMULATOR_BASE_URL = "https://reno-ceiling-perfect-novelty.trycloudflare.com/"
+    const val REAL_DEVICE_BASE_URL = "https://reno-ceiling-perfect-novelty.trycloudflare.com/"
+    const val REAL_DEVICE_SECONDARY_BASE_URL = "http://172.16.20.32:3001/"
 
     // กำหนด Custom BASE_URL หากต้องการระบุ IP ด้วยตนเอง
     var customBaseUrl: String? = null
@@ -342,7 +342,11 @@ object RetrofitClient {
         if (response.code() == 401) {
             Log.e("WaterMeterApp_API", "🚨 [HTTP 401] Access Token หมดอายุ -> OkHttp Authenticator จะส่ง /auth/refresh เบื้องหลัง")
         } else if (!response.isSuccessful) {
-            Log.e("WaterMeterApp_API", "⚠️ [SERVER ERROR] Status Code: ${response.code()} | Message: ${response.message()} | Detail: $responseBodyPeek")
+            if (responseBodyPeek.contains("unsupported relations for schema Customer")) {
+                Log.w("WaterMeterApp_API", "ℹ️ [SERVER NOTE] GET /customers เซิร์ฟเวอร์ยังไม่ได้ผูก Schema มิเตอร์ -> แอปสลับใช้การดึงมิเตอร์สำรองให้อัตโนมัติ")
+            } else {
+                Log.e("WaterMeterApp_API", "⚠️ [SERVER ERROR] Status Code: ${response.code()} | Message: ${response.message()} | Detail: $responseBodyPeek")
+            }
         } else {
             Log.d("WaterMeterApp_API", "✅ [SERVER SUCCESS] HTTP ${response.code()} | Response Body: $responseBodyPeek")
         }
@@ -350,7 +354,40 @@ object RetrofitClient {
         response
     }
 
+    private val failoverInterceptor = Interceptor { chain ->
+        val originalRequest = chain.request()
+        try {
+            chain.proceed(originalRequest)
+        } catch (e: Exception) {
+            val isHostError = e is java.net.UnknownHostException || e is java.net.ConnectException
+            val fallbackUrlStr = REAL_DEVICE_SECONDARY_BASE_URL
+            val currentUrlStr = originalRequest.url().toString()
+
+            if (isHostError && fallbackUrlStr.isNotBlank() && !currentUrlStr.startsWith(fallbackUrlStr)) {
+                Log.w("WaterMeterApp_API", "⚠️ [FAILOVER] ไม่สามารถเชื่อมต่อ ${originalRequest.url().host()} -> กำลังลองสลับไปใช้ IP สำรอง ($fallbackUrlStr)...")
+                try {
+                    val fallbackHttpUrl = okhttp3.HttpUrl.parse(fallbackUrlStr)
+                    if (fallbackHttpUrl != null) {
+                        val newUrl = originalRequest.url().newBuilder()
+                            .scheme(fallbackHttpUrl.scheme())
+                            .host(fallbackHttpUrl.host())
+                            .port(fallbackHttpUrl.port())
+                            .build()
+                        val newRequest = originalRequest.newBuilder().url(newUrl).build()
+                        val fallbackResponse = chain.proceed(newRequest)
+                        Log.d("WaterMeterApp_API", "✅ [FAILOVER SUCCESS] เชื่อมต่อ IP สำรอง ($fallbackUrlStr) สำเร็จ!")
+                        return@Interceptor fallbackResponse
+                    }
+                } catch (fallbackEx: Exception) {
+                    Log.e("WaterMeterApp_API", "❌ [FAILOVER FAILED] เชื่อมต่อ IP สำรองล้มเหลว: ${fallbackEx.message}")
+                }
+            }
+            throw e
+        }
+    }
+
     private val okHttpClient = OkHttpClient.Builder()
+        .addInterceptor(failoverInterceptor)
         .addInterceptor(authInterceptor)
         .addInterceptor(customLoggingInterceptor)
         .authenticator(tokenAuthenticator)
