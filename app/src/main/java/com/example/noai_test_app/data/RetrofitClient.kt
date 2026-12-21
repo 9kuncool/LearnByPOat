@@ -342,11 +342,7 @@ object RetrofitClient {
         if (response.code() == 401) {
             Log.e("WaterMeterApp_API", "🚨 [HTTP 401] Access Token หมดอายุ -> OkHttp Authenticator จะส่ง /auth/refresh เบื้องหลัง")
         } else if (!response.isSuccessful) {
-            if (responseBodyPeek.contains("unsupported relations for schema Customer")) {
-                Log.w("WaterMeterApp_API", "ℹ️ [SERVER NOTE] GET /customers เซิร์ฟเวอร์ยังไม่ได้ผูก Schema มิเตอร์ -> แอปสลับใช้การดึงมิเตอร์สำรองให้อัตโนมัติ")
-            } else {
-                Log.e("WaterMeterApp_API", "⚠️ [SERVER ERROR] Status Code: ${response.code()} | Message: ${response.message()} | Detail: $responseBodyPeek")
-            }
+            Log.e("WaterMeterApp_API", "⚠️ [SERVER ERROR] Status Code: ${response.code()} | Message: ${response.message()} | Detail: $responseBodyPeek")
         } else {
             Log.d("WaterMeterApp_API", "✅ [SERVER SUCCESS] HTTP ${response.code()} | Response Body: $responseBodyPeek")
         }
